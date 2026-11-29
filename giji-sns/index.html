@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>擬似SNSシミュレーター｜その一言、バズる？炎上する？</title>
+<meta name="description" content="決めた一言を投稿すると、バズったり炎上したり。本物のSNSで起こることを再現したシミュレーター">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+body { font-family:"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif; background:#000; color:#e7e9ea; min-height:100vh;}
+.wrap { max-width:600px; margin:0 auto; border-left:1px solid #2f3336; border-right:1px solid #2f3336; min-height:100vh;}
+header { position:sticky; top:0; background:rgba(0,0,0,.85); backdrop-filter:blur(8px); padding:12px 16px; border-bottom:1px solid #2f3336; z-index:5;}
+header.logo { font-size:19px; font-weight:bold;}
+header.logo span { color:#1d9bf0;}
+.profile { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #2f3336; align-items:center;}
+.avatar { width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#1d9bf0,#794bc4); display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:bold; flex:0 0 52px;}
+.profile.name { font-weight:bold; font-size:16px;}
+.profile.id { color:#71767b; font-size:13px;}
+.stats { display:flex; gap:16px; font-size:13px; color:#71767b; margin-top:3px;}
+.stats b { color:#e7e9ea;}
+.composer { padding:14px 16px; border-bottom:1px solid #2f3336;}
+.composer input { width:100%; font-size:18px; padding:12px 14px; border-radius:12px; border:1px solid #2f3336; background:#16181c; color:#fff; outline:none;}
+.composer input:focus { border-color:#1d9bf0;}
+.composer.row { display:flex; justify-content:space-between; align-items:center; margin-top:10px;}
+.hint { font-size:12px; color:#71767b;}
+#postBtn { background:#1d9bf0; color:#fff; border:none; font-size:15px; font-weight:bold; padding:10px 22px; border-radius:999px; cursor:pointer;}
+#postBtn:disabled { opacity:.45;}
+.trend { padding:12px 16px; border-bottom:1px solid #2f3336; background:#16181c;}
+.trend h3 { font-size:14px; margin-bottom:6px;}
+.trend div { font-size:13.5px; color:#e7e9ea; padding:3px 0;}
+.trend div small { color:#71767b; display:block; font-size:11.5px;}
+.post { padding:14px 16px; border-bottom:1px solid #2f3336; display:flex; gap:11px;}
+.post.avatar { width:42px; height:42px; flex:0 0 42px; font-size:17px;}
+.post.main { flex:1; min-width:0;}
+.post.head { font-size:14px;}
+.post.head b { margin-right:5px;}
+.post.head span { color:#71767b; font-size:13px;}
+.post.text { font-size:16.5px; line-height:1.55; margin:3px 0 8px; word-break:break-all;}
+.post.actions { display:flex; gap:26px; color:#71767b; font-size:13.5px;}
+.post.actions.hot { color:#f91880; font-weight:bold;}
+.post.actions.rt { color:#00ba7c; font-weight:bold;}
+.mine { background:#0a1620;}
+.comment { padding:10px 16px 10px 30px; border-bottom:1px solid #1c1f23; display:flex; gap:9px; font-size:14px; animation:slidein.25s ease;}
+.comment.avatar { width:32px; height:32px; flex:0 0 32px; font-size:13px;}
+.comment.head span { color:#71767b; font-size:12px; margin-left:4px;}
+.comment.text { line-height:1.5;}
+@keyframes slidein { from { opacity:0; transform:translateY(-6px);} to { opacity:1; transform:none;}}
+.banner { margin:14px 16px; padding:16px; border-radius:14px; text-align:center; display:none; animation:slidein.3s ease;}
+.banner.big { font-size:24px; font-weight:bold; margin-bottom:5px;}
+.banner.small { font-size:13.5px; line-height:1.7;}
+.buzz { background:#3d2e00; border:1px solid #ffd166; color:#ffe9a8;}
+.flame { background:#3d0a0a; border:1px solid #e63946; color:#ffb3ba;}
+.normal { background:#16181c; border:1px solid #2f3336; color:#e7e9ea;}
+.frozen { background:#0a1a2e; border:1px solid #1d9bf0; color:#a8d8ff;}
+.news { background:#e63946; color:#fff; font-weight:bold; padding:9px 14px; font-size:14px; display:none;}
+#apologyBtn { display:none; margin:0 16px 14px; width:calc(100% - 32px); background:#e7e9ea; color:#000; border:none; font-size:15px; font-weight:bold; padding:12px; border-radius:999px; cursor:pointer;}
+.history { padding:12px 16px;}
+.history h3 { font-size:14px; color:#71767b; margin-bottom:8px;}
+.history div { font-size:13.5px; padding:6px 0; border-bottom:1px solid #1c1f23; display:flex; justify-content:space-between; gap:10px;}
+.history.w { overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.foot { text-align:center; color:#555; font-size:11.5px; padding:16px; line-height:1.8;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo">擬似SNS <span>シミュレーター</span></div></header>
+
+<div class="profile">
+<div class="avatar">あ</div>
+<div>
+<div class="name">あお</div>
+<div class="id">@ao_1015</div>
+<div class="stats">
+<span>フォロワー <b id="followers">128</b></span>
+<span>投稿 <b id="postCount">0</b></span>
+<span>バズ <b id="buzzCount">0</b></span>
+<span>炎上 <b id="flameCount">0</b></span>
+</div>
+</div>
+</div>
+
+<div class="composer">
+<input id="word" type="text" maxlength="40" placeholder="投稿する「一言」を決めて入力">
+<div class="row">
+<div class="hint">その一言で、バズるか炎上するか決まる。</div>
+<button id="postBtn">投稿する</button>
+</div>
+</div>
+
+<div class="news" id="news"></div>
+
+<div class="trend">
+<h3>📈 日本のトレンド</h3>
+<div>#月曜つらい<small>12.4万件のポスト</small></div>
+<div>新作ガシャポン<small>5.2万件のポスト</small></div>
+<div id="trendMine" style="display:none;">あおの一言<small id="trendMineSub"></small></div>
+</div>
+
+<div id="stage"></div>
+<button id="apologyBtn">📝 謝罪文を投稿する</button>
+<div class="banner" id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
+
+<div class="history"><h3>これまでの投稿</h3><div id="histList"></div></div>
+<div class="foot">※ これはシミュレーターです。実在のSNSではありません。<br>炎上はゲーム内の演出です。現実では一言マジで気をつけよう。</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const state = JSON.parse(localStorage.getItem("giji_sns") || '{"followers":128,"posts":0,"buzz":0,"flame":0,"history":[]}');
+function save(){ localStorage.setItem("giji_sns", JSON.stringify(state)); renderStats();}
+function renderStats(){
+$("followers").textContent = state.followers.toLocaleString("ja-JP");
+$("postCount").textContent = state.posts;
+$("buzzCount").textContent = state.buzz;
+$("flameCount").textContent = state.flame;
+$("histList").innerHTML = state.history.slice(0,8).map(h =>
+'<div><span class="w">「' + h.w + '」</span><span>' + h.r + '</span></div>').join("") || '<div>まだ投稿なし</div>';
+}
+
+const USERS = [
+["ゆきにゃん","@yuki_nyan","#f7a8c4"],["ガジェット太郎","@gadget_taro","#7ac7f7"],
+["受験生タロウ","@juken_taro","#a8f7b0"],["猫のミケ","@mike_neko","#f7d774"],
+["広島の風","@hiro_kaze","#b0a8f7"],["ぽんぽん","@ponpon","#f7a774"],
+["夜更かし王","@yofukashi","#8a8f98"],["ラーメン評論家","@ramen_pro","#f77474"],
+["学生A","@student_a","#74f7d4"],["通りすがり","@tourisugari","#c4c4c4"],
+["バズ狙い","@buzz 狙い".replace(" ",""),"#f7f774"],["公式っぽい人","@official_ppoi","#74a8f7"]
+];
+const C_GOOD = ["わかりみが深い","それな！","保存しました","神すぎる","同意しかない","朝から元気出た","これ全人類に見てほしい","スクショした。永久保存","まさにそれを言いたかった","センスの塊"];
+const C_FUN = ["草","www","腹筋崩壊した","声出して笑った","天才か？","なんでこんなおもろいん","電車で吹いた","笑いすぎて涙出た"];
+const C_BAD = ["これはひどい","意味がわからない","どういうつもり？","謝罪した方がいい","スクショ撮りました（通報済み）","これはアウトでしょ","フォロー外します","なんでこんなこと言うの？","炎上不可避","ちょっと引いた…"];
+const C_MID = ["ふーん","まあ人それぞれ","そうなんだ","了解","見たよ","既読","なるほどね","普通","特に感想はない","ほう"];
+const C_NEWS = ["あお氏の一言が物議","ネットで賛否両論に発展","トレンド入りした一言、専門家も困惑"];
+
+function pick(a){ return a[Math.floor(Math.random()*a.length)];}
+function rand(a,b){ return Math.floor(a + Math.random()*(b-a+1));}
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+const FLAME_WORDS = ["嫌い","つまらない","ダサい","きもい","うざい","最悪","無理","老害","課金","転売","チート","荒らし"];
+const BUZZ_WORDS = ["猫","犬","マロ","あるある","神","草","無料","当たった","合格","優勝","ありがとう","大好き","うまい","ラーメン","ガシャポン","ヒロアカ"];
+
+function judge(word){
+let buzz = 20, bigbuzz = 8, mid = 25, none = 25, flame = 15, bigflame = 7;
+FLAME_WORDS.forEach(w => { if(word.includes(w)){ flame += 14; bigflame += 6; buzz -= 5;}});
+BUZZ_WORDS.forEach(w => { if(word.includes(w)){ buzz += 12; bigbuzz += 5; flame -= 4;}});
+if(word.length <= 2){ none += 10;}
+if(/[！!？?]/.test(word)){ buzz += 4; flame += 3;}
+const table = [["bigbuzz",Math.max(1,bigbuzz)],["buzz",Math.max(1,buzz)],["mid",mid],["none",none],["flame",Math.max(1,flame)],["bigflame",Math.max(1,bigflame)]];
+const total = table.reduce((s,t)=>s+t[1],0);
+let r = Math.random()*total;
+for(const [k,v] of table){ r -= v; if(r <= 0) return k;}
+return "mid";
+}
+
+let timer = null;
+function post(){
+const word = $("word").value.trim();
+if(!word) return;
+if(timer) return;
+$("postBtn").disabled = true;
+$("banner").style.display = "none";
+$("apologyBtn").style.display = "none";
+$("news").style.display = "none";
+$("trendMine").style.display = "none";
+const outcome = judge(word);
+const conf = {
+bigbuzz:{likes:[900,4200], rt:[300,1600], dur:9500, mood:"good"},
+buzz:{likes:[120,700], rt:[30,220], dur:8000, mood:"good"},
+mid:{likes:[8,60], rt:[0,8], dur:6000, mood:"mid"},
+none:{likes:[0,3], rt:[0,0], dur:4500, mood:"none"},
+flame:{likes:[40,300], rt:[150,700], dur:8500, mood:"bad"},
+bigflame:{likes:[200,900], rt:[800,3000], dur:10000, mood:"bad"}
+}[outcome];
+const targetLikes = rand(conf.likes[0], conf.likes[1]);
+const targetRt = rand(conf.rt[0], conf.rt[1]);
+let likes = 0, rt = 0, comments = 0;
+const startFollowers = state.followers;
+
+const stage = $("stage");
+stage.innerHTML =
+'<div class="post mine"><div class="avatar">あ</div><div class="main">' +
+'<div class="head"><b>あお</b><span>@ao_1015・今</span></div>' +
+'<div class="text">' + esc(word) + '</div>' +
+'<div class="actions"><span>💬 <b id="cNum">0</b></span><span id="rtNum">🔁 0</span><span id="likeNum">♡ 0</span></div>' +
+'</div></div><div id="comments"></div>';
+const box = $("comments");
+
+const started = Date.now();
+timer = setInterval(() => {
+const p = Math.min(1, (Date.now()-started)/conf.dur);
+const ease = 1 - Math.pow(1-p, 2);
+likes = Math.floor(targetLikes * ease);
+rt = Math.floor(targetRt * ease);
+$("likeNum").innerHTML = "♥ <b>" + likes.toLocaleString("ja-JP") + "</b>";
+$("likeNum").className = likes > 0? "hot": "";
+$("rtNum").innerHTML = "🔁 " + rt.toLocaleString("ja-JP");
+$("rtNum").className = rt > 0? "rt": "";
+state.followers = Math.max(0, startFollowers + Math.floor((outcome==="bigbuzz"? rand(900,5200): outcome==="buzz"? rand(60,520): outcome==="mid"? rand(0,12): outcome==="flame"? -rand(10,160): outcome==="bigflame"? -rand(80,420): 0) * ease));
+$("followers").textContent = state.followers.toLocaleString("ja-JP");
+
+if(conf.mood!== "none" && Math.random() < 0.62){
+const u = pick(USERS);
+const pool = conf.mood === "good"? (Math.random()<0.45? C_FUN: C_GOOD): conf.mood === "bad"? C_BAD: C_MID;
+comments++;
+$("cNum").textContent = comments;
+const div = document.createElement("div");
+div.className = "comment";
+div.innerHTML = '<div class="avatar" style="background:' + u[2] + '; color:#000;">' + esc(u[0].slice(0,1)) + '</div>' +
+'<div><div class="head"><b>' + esc(u[0]) + '</b><span>' + esc(u[1]) + '</span></div>' +
+'<div class="text">' + pick(pool) + '</div></div>';
+box.prepend(div);
+while(box.children.length > 14) box.removeChild(box.lastChild);
+}
+if(outcome === "bigbuzz" && likes > 800 && $("trendMine").style.display === "none"){
+$("trendMine").style.display = "block";
+$("trendMineSub").textContent = (likes/10).toFixed(1) + "万件のポスト";
+}
+if(outcome === "bigflame" && p > 0.55 && $("news").style.display === "none"){
+$("news").style.display = "block";
+$("news").textContent = "📺 " + pick(C_NEWS);
+}
+if(p >= 1){ clearInterval(timer); timer = null; finish(word, outcome, likes, rt);}
+}, 420);
+}
+
+function finish(word, outcome, likes, rt){
+state.posts++;
+const b = $("banner");
+b.style.display = "block";
+const set = (cls, big, small) => { b.className = "banner " + cls; $("bannerBig").textContent = big; $("bannerSmall").innerHTML = small;};
+let result = "";
+if(outcome === "bigbuzz"){ state.buzz++; result = "🔥大バズ"; set("buzz","🔥 大バズ！トレンド入り","いいね " + likes.toLocaleString("ja-JP") + "、リポスト " + rt.toLocaleString("ja-JP") + "。フォロワーが一気に増えた！");}
+else if(outcome === "buzz"){ state.buzz++; result = "✨バズ"; set("buzz","✨ バズった！","いいね " + likes.toLocaleString("ja-JP") + "。じわじわフォロワー増加中。");}
+else if(outcome === "mid"){ result = "😐普通"; set("normal","😐 普通の反応","いいね " + likes + "。可もなく不可もなく、平和に終わった。");}
+else if(outcome === "none"){ result = "🦗スルー"; set("normal","🦗 スルー…","いいね " + likes + "。誰にも届かなかった。SNSは残酷。");}
+else if(outcome === "flame"){ state.flame++; result = "🔥炎上"; set("flame","🔥 炎上した…","批判コメントが殺到。フォロワーも減った。謝罪文で鎮火を狙う？"); $("apologyBtn").style.display = "block";}
+else { state.flame++; result = "💥大炎上"; set("flame","💥 大炎上！ニュース入り","テレビでも報道されたレベルの炎上。謝罪文、出す？"); $("apologyBtn").style.display = "block";}
+state.history.unshift({w: word, r: result});
+state.history = state.history.slice(0, 20);
+save();
+$("postBtn").disabled = false;
+$("word").value = "";
+window._lastOutcome = outcome;
+}
+
+$("apologyBtn").addEventListener("click", () => {
+$("apologyBtn").style.display = "none";
+const ok = Math.random() < 0.55;
+const b = $("banner");
+if(ok){
+state.followers += rand(5, 40);
+b.className = "banner normal";
+$("bannerBig").textContent = "🙏 謝罪文で鎮火";
+$("bannerSmall").textContent = "「この度は私の軽率な発言で…」が効いた。なんとか収まった。";
+} else {
+state.followers = Math.max(0, state.followers - rand(20, 120));
+b.className = "banner frozen";
+$("bannerBig").textContent = "🧊 謝罪文が燃料になった";
+$("bannerSmall").textContent = "「謝罪文のここがおかしい」とさらに燃えた。SNSの謝罪は難しい…。";
+}
+save();
+});
+
+$("postBtn").addEventListener("click", post);
+$("word").addEventListener("keydown", e => { if(e.key === "Enter") post();});
+renderStats();
+</script>
+</body>
+</html>
