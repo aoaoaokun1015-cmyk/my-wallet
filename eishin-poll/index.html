@@ -62,6 +62,7 @@
     <button id="revote">投票画面に戻る</button>
   </div>
 
+  <div id="stats" style="display:none; text-align:left; font-size:14px; background:#16213e; border-radius:10px; padding:12px 14px; margin-top:10px;"></div>
   <div class="note">※ 集計はネット経由で全員共有です。みんなの票がリアルタイムで合算されます。<br>同じスマホからは同じ選択に二重投票できない仕様。前の票の取り消しはできません。</div>
 </div>
 
@@ -166,6 +167,34 @@ document.getElementById("revote").onclick = () => {
     document.getElementById("live").textContent = "票数を読み込めなかった（通信エラー）";
   }
 })();
+
+// 機種カウント（開いた人の機種カテゴリを集計）
+function deviceKey(ua) {
+  if (/iPhone/.test(ua)) return "dev-iphone";
+  if (/iPad/.test(ua)) return "dev-ipad";
+  if (/Pixel/.test(ua)) return "dev-pixel";
+  if (/SM-|Galaxy/.test(ua)) return "dev-galaxy";
+  if (/POCO|Redmi|Xiaomi|MIUI/.test(ua)) return "dev-xiaomi";
+  if (/Xperia|SO-|SOV/.test(ua)) return "dev-xperia";
+  if (/AQUOS|SH-/.test(ua)) return "dev-aquos";
+  if (/Android/.test(ua)) return "dev-android";
+  if (/Windows|Macintosh/.test(ua)) return "dev-pc";
+  return "dev-other";
+}
+fetch(API + "/hit/" + NS + "/" + deviceKey(navigator.userAgent)).catch(function(){});
+
+// 管理用：?stats を付けると機種別アクセス数を表示
+if (location.search.indexOf("stats") >= 0) {
+  const labels = {"dev-iphone":"iPhone","dev-ipad":"iPad","dev-pixel":"Pixel","dev-galaxy":"Galaxy","dev-xiaomi":"Xiaomi/POCO/Redmi","dev-xperia":"Xperia","dev-aquos":"AQUOS","dev-android":"その他Android","dev-pc":"PC","dev-other":"その他"};
+  const box = document.getElementById("stats");
+  box.style.display = "block";
+  box.innerHTML = "📊 機種別アクセス数<br>読み込み中…";
+  Promise.all(Object.keys(labels).map(function(k){
+    return fetch(API + "/get/" + NS + "/" + k).then(function(r){return r.json();}).then(function(j){return [k, j.value || 0];}).catch(function(){return [k, 0];});
+  })).then(function(rows){
+    box.innerHTML = "📊 機種別アクセス数<br>" + rows.map(function(r){ return labels[r[0]] + "：" + r[1]; }).join("<br>");
+  });
+}
 </script>
 </body>
 </html>
