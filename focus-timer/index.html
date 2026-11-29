@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>強制集中タイマー</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { background:#0b0b10; color:#eee; font-family:"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; overscroll-behavior:none; touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  #app { width:100%; max-width:520px; padding:20px 16px; display:flex; flex-direction:column; gap:16px; min-height:100vh; }
+  h1 { text-align:center; font-size:24px; letter-spacing:4px; }
+  h1 .red { color:#e63946; }
+  .sub { text-align:center; color:#888; font-size:12px; letter-spacing:2px; }
+  #timer { text-align:center; font-size:84px; font-weight:bold; font-variant-numeric:tabular-nums; padding:30px 0 6px; letter-spacing:2px; }
+  #phase { text-align:center; font-size:16px; color:#ffd166; min-height:24px; }
+  #msg { text-align:center; font-size:14px; color:#aaa; min-height:22px; line-height:1.6; }
+  .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  button { background:#1b1b28; color:#fff; border:1px solid #3a3a52; border-radius:12px; padding:14px 20px; font-size:16px; cursor:pointer; }
+  button:active { background:#2c2c44; }
+  button.selected { background:#e63946; border-color:#e63946; }
+  #startBtn { background:#e63946; border-color:#e63946; font-size:20px; padding:16px; width:100%; font-weight:bold; letter-spacing:3px; }
+  #giveupBtn { background:#14141d; color:#ff7b6b; border-color:#5a2230; width:100%; display:none; user-select:none; -webkit-user-select:none; touch-action:none; }
+  #stats { background:#12121a; border:1px solid #262633; border-radius:12px; padding:14px; font-size:14px; line-height:2; }
+  #stats b { color:#ffd166; }
+  .warn { color:#ff7b6b !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>強制<span class="red">集中</span>タイマー</h1>
+  <div class="sub">逃げられない。サボったらバレる。</div>
+
+  <div id="timer">25:00</div>
+  <div id="phase">時間を選んでスタート</div>
+  <div id="msg"></div>
+
+  <div class="row" id="presets">
+    <button data-min="15">15分</button>
+    <button data-min="25" class="selected">25分</button>
+    <button data-min="50">50分</button>
+    <button data-min="90">90分</button>
+  </div>
+  <div class="row">
+    <button id="minus">−5分</button>
+    <button id="plus">＋5分</button>
+  </div>
+
+  <button id="startBtn">集中スタート</button>
+  <button id="giveupBtn">ギブアップ（5秒長押し）</button>
+
+  <div id="stats">
+    今日の集中：<b id="todayMin">0</b> 分<br>
+    完了した回数：<b id="doneCount">0</b> 回<br>
+    サボり検知：<b id="cheatCount">0</b> 回
+  </div>
+</div>
+
+<script>
+"use strict";
+let totalSec = 25 * 60;
+let remainSec = totalSec;
+let timerId = null;
+let running = false;
+let phase = "focus"; // focus | break
+let wakeLock = null;
+
+const timerEl = document.getElementById("timer");
+const phaseEl = document.getElementById("phase");
+const msgEl = document.getElementById("msg");
+const startBtn = document.getElementById("startBtn");
+const giveupBtn = document.getElementById("giveupBtn");
+
+const store = {
+  get(){ try { return JSON.parse(localStorage.getItem("forcedFocus") || "{}"); } catch(e){ return {}; } },
+  set(d){ localStorage.setItem("forcedFocus", JSON.stringify(d)); }
+};
+function todayKey(){ const d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
+function renderStats(){
+  const d = store.get();
+  const t = d[todayKey()] || { min:0, done:0, cheat:0 };
+  document.getElementById("todayMin").textContent = t.min;
+  document.getElementById("doneCount").textContent = t.done;
+  document.getElementById("cheatCount").textContent = t.cheat;
+}
+function addStat(key, val){
+  const d = store.get();
+  const t = d[todayKey()] || { min:0, done:0, cheat:0 };
+  t[key] += val;
+  d[todayKey()] = t;
+  store.set(d);
+  renderStats();
+}
+function fmt(s){ const m = Math.floor(s/60), ss = s%60; return String(m).padStart(2,"0") + ":" + String(ss).padStart(2,"0"); }
+function render(){ timerEl.textContent = fmt(remainSec); }
+
+// ===== 効果音（WebAudio） =====
+let audioCtx = null;
+function beep(freq, dur, when){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.frequency.value = freq; o.type = "sine";
+    g.gain.value = 0.15;
+    o.connect(g); g.connect(audioCtx.destination);
+    const t = audioCtx.currentTime + (when || 0);
+    o.start(t); o.stop(t + dur);
+  }catch(e){}
+}
+function alarm(){ for(let i=0;i<4;i++){ beep(880, 0.18, i*0.25); } buzz([120,60,120]); }
+function fanfare(){ [523,659,784,1046].forEach((f,i)=>beep(f,0.22,i*0.16)); buzz([80,60,80,60,200]); }
+function buzz(pattern){ try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
+function initAudio(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+  }catch(e){}
+}
+
+// ===== 時間選択 =====
+document.querySelectorAll("#presets button").forEach(b => {
+  b.onclick = () => {
+    if(running) return;
+    document.querySelectorAll("#presets button").forEach(x=>x.classList.remove("selected"));
+    b.classList.add("selected");
+    totalSec = parseInt(b.dataset.min,10) * 60;
+    remainSec = totalSec;
+    render();
+    phaseEl.textContent = b.dataset.min + "分にセット";
+    msgEl.textContent = "";
+  };
+});
+document.getElementById("plus").onclick = () => { if(running) return; totalSec = Math.min(180*60, totalSec + 300); remainSec = totalSec; render(); };
+document.getElementById("minus").onclick = () => { if(running) return; totalSec = Math.max(60, totalSec - 300); remainSec = totalSec; render(); };
+
+// ===== 集中の言葉 =====
+const cheers = [
+  "スマホは伏せたか？ 伏せろ。今すぐ。",
+  "受験は待ってくれない。でも今の1分は味方だ。",
+  "集中してるやつはかっこいい。マジで。",
+  "サボりたい？ その気持ちごと問題集にぶつけろ。",
+  "あと少し。ここでやめるのが一番もったいない。"
+];
+let cheerTimer = null;
+
+// ===== 開始・終了 =====
+async function requestWake(){
+  try{ if("wakeLock" in navigator){ wakeLock = await navigator.wakeLock.request("screen"); } }catch(e){}
+}
+function releaseWake(){ try{ if(wakeLock){ wakeLock.release(); wakeLock = null; } }catch(e){} }
+
+startBtn.onclick = () => {
+  if(running) return;
+  initAudio();
+  running = true;
+  phase = "focus";
+  remainSec = totalSec;
+  render();
+  startBtn.style.display = "none";
+  giveupBtn.style.display = "block";
+  document.getElementById("presets").style.opacity = ".3";
+  phaseEl.textContent = "集中モード ― 逃走禁止";
+  msgEl.textContent = cheers[0];
+  requestWake();
+  let ci = 0;
+  cheerTimer = setInterval(()=>{ ci = (ci+1) % cheers.length; msgEl.textContent = cheers[ci]; }, 60000);
+  tickStart();
+};
+function tickStart(){
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    remainSec--;
+    render();
+    if(remainSec <= 0){
+      clearInterval(timerId);
+      if(phase === "focus"){ finishFocus(); } else { finishBreak(); }
+    }
+  }, 1000);
+}
+function finishFocus(){
+  fanfare();
+  const mins = Math.round(totalSec/60);
+  addStat("min", mins);
+  addStat("done", 1);
+  phase = "break";
+  phaseEl.textContent = "完了！ " + mins + "分やり切った";
+  msgEl.textContent = "5分休憩。水分とれ。スマホは……まあ少しだけ許す。";
+  remainSec = 5 * 60;
+  render();
+  tickStart();
+}
+function finishBreak(){
+  alarm();
+  running = false;
+  clearInterval(cheerTimer);
+  releaseWake();
+  phaseEl.textContent = "休憩おわり。次行くか？";
+  msgEl.textContent = "";
+  startBtn.style.display = "block";
+  startBtn.textContent = "もう1セット集中する";
+  giveupBtn.style.display = "none";
+  document.getElementById("presets").style.opacity = "1";
+  remainSec = totalSec;
+  render();
+}
+
+// ===== ギブアップは長押し5秒 =====
+let holdTimer = null, holdStart = 0;
+function holdBegin(e){
+  e.preventDefault();
+  holdStart = Date.now();
+  giveupBtn.textContent = "離すな……そのまま5秒……";
+  holdTimer = setInterval(() => {
+    const left = 5 - Math.floor((Date.now() - holdStart)/1000);
+    if(left <= 0){
+      clearInterval(holdTimer);
+      giveUp();
+    } else {
+      giveupBtn.textContent = "あと " + left + " 秒押し続けたら終わりにしてやる";
+    }
+  }, 200);
+}
+function holdEnd(){
+  if(holdTimer){ clearInterval(holdTimer); holdTimer = null; }
+  if(running) giveupBtn.textContent = "ギブアップ（5秒長押し）";
+}
+giveupBtn.addEventListener("pointerdown", holdBegin);
+giveupBtn.addEventListener("pointerup", holdEnd);
+giveupBtn.addEventListener("pointerleave", holdEnd);
+giveupBtn.addEventListener("pointercancel", holdEnd);
+giveupBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+function giveUp(){
+  running = false;
+  clearInterval(timerId);
+  clearInterval(cheerTimer);
+  releaseWake();
+  phaseEl.textContent = "ギブアップ……";
+  msgEl.textContent = "記録には残る。次は最後まで行こう。";
+  msgEl.classList.add("warn");
+  setTimeout(()=>msgEl.classList.remove("warn"), 3000);
+  startBtn.style.display = "block";
+  startBtn.textContent = "集中スタート";
+  giveupBtn.style.display = "none";
+  giveupBtn.textContent = "ギブアップ（5秒長押し）";
+  document.getElementById("presets").style.opacity = "1";
+  remainSec = totalSec;
+  render();
+}
+
+// ===== サボり検知（画面を離れたら） =====
+document.addEventListener("visibilitychange", () => {
+  if(running && phase === "focus" && document.hidden){
+    addStat("cheat", 1);
+    msgEl.textContent = "……今、画面離れただろ。サボり検知 +1";
+    msgEl.classList.add("warn");
+    setTimeout(()=>{ msgEl.classList.remove("warn"); }, 4000);
+    alarm();
+  }
+});
+window.addEventListener("beforeunload", (e) => {
+  if(running){ e.preventDefault(); e.returnValue = ""; }
+});
+
+render();
+renderStats();
+</script>
+</body>
+</html>
