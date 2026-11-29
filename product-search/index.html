@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>商品サーチ｜名前を入れるだけで価格と詳細</title>
+<meta name="description" content="商品名を入れるだけで、価格・詳細・レビューがすぐ出る商品検索サイト">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+body { font-family:"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif; background:#0f1226; color:#fff; min-height:100vh; padding:18px 14px 40px;}
+.wrap { max-width:680px; margin:0 auto;}
+header { text-align:center; margin-bottom:16px;}
+.badge { display:inline-block; background:#e63946; color:#fff; font-weight:bold; font-size:13px; padding:5px 14px; border-radius:999px; letter-spacing:2px;}
+h1 { font-size:29px; margin:10px 0 4px; line-height:1.35;}
+.sub { color:#aab; font-size:13.5px; line-height:1.7;}
+.search { display:flex; gap:8px; margin:16px 0 10px;}
+.search input { flex:1; font-size:17px; padding:13px 14px; border-radius:12px; border:2px solid #2c3260; background:#171b3d; color:#fff; outline:none;}
+.search input:focus { border-color:#ffd166;}
+.search button { font-size:16px; font-weight:bold; padding:13px 18px; border:none; border-radius:12px; background:#ffd166; color:#221; cursor:pointer;}
+.row { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap;}
+select { font-size:14px; padding:8px 10px; border-radius:9px; border:2px solid #2c3260; background:#171b3d; color:#fff;}
+.status { font-size:13.5px; color:#ffd166; min-height:20px;}
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+@media (max-width:480px){.grid{ grid-template-columns:1fr;}}
+.card { background:#171b3d; border:1px solid #2c3260; border-radius:14px; overflow:hidden; display:flex; flex-direction:column;}
+.card img { width:100%; height:150px; object-fit:contain; background:#fff;}
+.card.body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:5px; flex:1;}
+.name { font-size:13.5px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
+.price { font-size:21px; font-weight:bold; color:#ffd166;}
+.price small { font-size:12px; color:#aab; font-weight:normal;}
+.meta { font-size:12px; color:#aab; line-height:1.6;}
+.star { color:#ffb703;}
+.go { margin-top:auto; text-align:center; background:#2a2f5c; color:#fff; text-decoration:none; font-size:14px; font-weight:bold; padding:9px; border-radius:9px;}
+.demo-tag { display:inline-block; background:#e63946; color:#fff; font-size:11px; font-weight:bold; padding:2px 8px; border-radius:6px;}
+details { margin-top:18px; background:#141736; border:1px solid #2c3260; border-radius:12px; padding:12px 14px;}
+summary { cursor:pointer; font-size:14px; font-weight:bold;}
+details p { font-size:12.5px; color:#aab; line-height:1.8; margin-top:8px;}
+details input { width:100%; font-size:14px; padding:10px; border-radius:9px; border:2px solid #2c3260; background:#0f1226; color:#fff; margin-top:8px;}
+details button { margin-top:8px; font-size:14px; font-weight:bold; padding:9px 16px; border:none; border-radius:9px; background:#ffd166; color:#221; cursor:pointer;}
+.note { margin-top:14px; font-size:12px; color:#778; line-height:1.8; text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="badge">商品サーチ</div>
+<h1>商品名を入れるだけ！<br>価格と詳細がすぐ出る</h1>
+<div class="sub">気になる商品の名前を入れて検索ボタンを押すだけ。<br>値段・お店・レビューが一覧で出ます。</div>
+</header>
+
+<div class="search">
+<input id="kw" type="text" placeholder="例：ワイヤレスイヤホン" autocomplete="off">
+<button id="btn">検索</button>
+</div>
+<div class="row">
+<select id="sort">
+<option value="standard">おすすめ順</option>
+<option value="+itemPrice">価格が安い順</option>
+<option value="-itemPrice">価格が高い順</option>
+<option value="-reviewAverage">レビュー評価順</option>
+<option value="-reviewCount">レビュー件数順</option>
+</select>
+<div class="status" id="status"></div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<details>
+<summary>⚙️ 本物の価格を出す設定（楽天APIキー）</summary>
+<p>今はサンプル表示です。本物の商品・価格を出すには、無料の「楽天ウェブサービス」アプリIDが必要です（登録2分）。取得したIDをここに入れて保存すると、次から本物検索になります。IDはこのスマホの中だけに保存されます。</p>
+<input id="appid" type="text" placeholder="楽天アプリIDを貼り付け">
+<button id="saveKey">保存する</button>
+<p>取得先：https://webservice.rakuten.co.jp/ （楽天会員でログイン→アプリID発行）</p>
+</details>
+
+<div class="note">※ サンプルモードの価格はダミーです。実際の価格は商品ページで確認してください。</div>
+</div>
+
+<script>
+const grid = document.getElementById("grid");
+const statusEl = document.getElementById("status");
+const kwEl = document.getElementById("kw");
+const KEY_NAME = "rakuten_app_id";
+
+const DEMO = [
+{name:"完全ワイヤレスイヤホン Bluetooth 5.3 ノイズキャンセリング", price:2780, shop:"サンプル家電ストア", point:4.31, count:1523, img:"", tag:"家電"},
+{name:"ワイヤレスキーボード Bluetooth 静音 薄型 日本語配列", price:1980, shop:"サンプルPCショップ", point:4.12, count:864, img:"", tag:"PC周辺"},
+{name:"タブレットスタンド アルミ 折りたたみ 11インチ対応", price:550, shop:"サンプル雑貨店", point:4.55, count:2310, img:"", tag:"雑貨"},
+{name:"モバイルバッテリー 10000mAh 急速充電 USB-C", price:2480, shop:"サンプル家電ストア", point:4.4, count:5210, img:"", tag:"家電"},
+{name:"ゲーミングマウス ワイヤレス 軽量 68g", price:3980, shop:"サンプルPCショップ", point:4.62, count:977, img:"", tag:"ゲーミング"},
+{name:"ステンレスタンブラー 500ml 保冷保温 真空断熱", price:1280, shop:"サンプル雑貨店", point:4.48, count:3345, img:"", tag:"キッチン"}
+];
+
+function yen(n){ return n.toLocaleString("ja-JP");}
+
+function cardHTML(it, demo){
+const img = it.img? '<img src="' + it.img + '" alt="">': "";
+const star = it.point? '<span class="star">★</span> ' + it.point + '（' + it.count.toLocaleString("ja-JP") + '件）': "";
+const link = it.url? '<a class="go" href="' + it.url + '" target="_blank" rel="noopener">商品ページを見る</a>': "";
+return '<div class="card">' + img + '<div class="body">' +
+(demo? '<span class="demo-tag">サンプル</span>': "") +
+'<div class="name">' + it.name + '</div>' +
+'<div class="price">¥' + yen(it.price) + ' <small>税込</small></div>' +
+'<div class="meta">' + (it.shop || "") + (star? '<br>' + star: "") + '</div>' +
+link + '</div></div>';
+}
+
+function showDemo(kw){
+const q = (kw || "").trim();
+const hits = q? DEMO.filter(d => d.name.indexOf(q) >= 0 || d.tag.indexOf(q) >= 0): DEMO;
+const list = hits.length? hits: DEMO;
+grid.innerHTML = list.map(d => cardHTML(d, true)).join("");
+statusEl.textContent = "サンプル表示中（" + list.length + "件）。本物検索は下の設定から。";
+}
+
+async function search(){
+const kw = kwEl.value.trim();
+const appId = (localStorage.getItem(KEY_NAME) || "").trim();
+if(!appId){ showDemo(kw); return;}
+if(!kw){ statusEl.textContent = "商品名を入れてね。"; return;}
+statusEl.textContent = "検索中…";
+grid.innerHTML = "";
+const sort = document.getElementById("sort").value;
+const url = "https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601?format=json&applicationId=" +
+encodeURIComponent(appId) + "&keyword=" + encodeURIComponent(kw) + "&hits=20&sort=" + encodeURIComponent(sort);
+try{
+const r = await fetch(url);
+const j = await r.json();
+if(j.error){ statusEl.textContent = "エラー：" + (j.error_description || j.error); return;}
+const items = (j.Items || []).map(w => w.Item);
+if(!items.length){ statusEl.textContent = "見つからなかった。言葉を変えてみて。"; return;}
+grid.innerHTML = items.map(it => cardHTML({
+name: it.itemName,
+price: it.itemPrice,
+shop: it.shopName,
+point: it.reviewAverage,
+count: it.reviewCount,
+img: (it.mediumImageUrls && it.mediumImageUrls[0])? it.mediumImageUrls[0].imageUrl: "",
+url: it.itemUrl
+}, false)).join("");
+statusEl.textContent = "検索結果：" + items.length + "件";
+}catch(e){
+statusEl.textContent = "通信エラー。電波のいいところで試して。";
+}
+}
+
+document.getElementById("btn").addEventListener("click", search);
+kwEl.addEventListener("keydown", e => { if(e.key === "Enter") search();});
+document.getElementById("sort").addEventListener("change", search);
+document.getElementById("saveKey").addEventListener("click", () => {
+const v = document.getElementById("appid").value.trim();
+if(v){ localStorage.setItem(KEY_NAME, v); statusEl.textContent = "保存した！検索すると本物の価格が出るよ。"; search();}
+});
+const saved = localStorage.getItem(KEY_NAME);
+if(saved) document.getElementById("appid").value = saved;
+showDemo("");
+</script>
+</body>
+</html>
