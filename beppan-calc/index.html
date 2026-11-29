@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>電卓</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family:"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif; background:#000; color:#fff; min-height:100vh; }
+  .wrap { max-width:430px; margin:0 auto; padding:14px; }
+
+  /* ===== 電卓 ===== */
+  #calcView { padding-top:26px; }
+  .display { background:#1c1c1e; border-radius:16px; padding:20px 18px; text-align:right; min-height:104px; display:flex; flex-direction:column; justify-content:flex-end; }
+  .display .expr { color:#8e8e93; font-size:16px; min-height:22px; word-break:break-all; }
+  .display .val { font-size:46px; font-weight:300; word-break:break-all; line-height:1.15; }
+  .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin-top:16px; }
+  .keys button { border:none; border-radius:50%; aspect-ratio:1; font-size:25px; cursor:pointer; background:#333; color:#fff; }
+  .keys button:active { filter:brightness(1.5); }
+  .keys .fn { background:#a5a5a5; color:#000; }
+  .keys .op { background:#ff9f0a; color:#fff; font-size:29px; }
+  .keys .zero { grid-column:span 2; border-radius:999px; aspect-ratio:auto; }
+
+  /* ===== 別班モード ===== */
+  #beppanView { display:none; }
+  .b-head { border:1px solid #b91c1c; background:#160404; border-radius:12px; padding:14px; text-align:center; margin-bottom:12px; }
+  .b-head .t1 { color:#ef4444; font-weight:bold; letter-spacing:4px; font-size:13px; }
+  .b-head .t2 { font-size:21px; font-weight:bold; margin-top:3px; }
+  .b-head .t3 { color:#a3a3a3; font-size:11.5px; margin-top:3px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .tabs button { background:#1c1c1e; color:#e5e5e5; border:1px solid #333; padding:11px 4px; border-radius:10px; font-size:14px; font-weight:bold; cursor:pointer; }
+  .tabs button.on { background:#7f1d1d; border-color:#ef4444; color:#fff; }
+  .panel { display:none; background:#111; border:1px solid #2a2a2a; border-radius:12px; padding:14px; }
+  .panel.on { display:block; }
+  .panel h3 { font-size:15px; margin-bottom:9px; color:#fca5a5; }
+  .panel p, .panel li { font-size:13.5px; line-height:1.8; color:#d4d4d4; }
+  .panel ul { padding-left:18px; }
+  textarea, input[type=text] { width:100%; background:#000; border:1px solid #333; color:#fff; border-radius:9px; padding:10px; font-size:14px; margin:6px 0; }
+  .abtn { background:#7f1d1d; color:#fff; border:1px solid #ef4444; font-weight:bold; padding:10px 14px; border-radius:9px; cursor:pointer; font-size:14px; margin:3px 2px; }
+  .out { background:#000; border:1px dashed #525252; border-radius:9px; padding:10px; font-size:14px; word-break:break-all; min-height:42px; margin-top:8px; color:#86efac; }
+  .member { border-bottom:1px solid #262626; padding:9px 0; }
+  .member b { color:#fff; }
+  .member .lv { color:#facc15; font-size:12px; font-weight:bold; }
+  .member div { font-size:12.5px; color:#a3a3a3; line-height:1.6; }
+  #lockBtn { width:100%; margin-top:14px; background:#1c1c1e; color:#e5e5e5; border:1px solid #333; padding:13px; border-radius:10px; font-size:14px; font-weight:bold; cursor:pointer; }
+  #countNum { font-size:64px; text-align:center; color:#ef4444; font-weight:bold; padding:10px 0; display:none; }
+  .warn { color:#facc15; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 電卓ビュー -->
+  <div id="calcView">
+    <div class="display"><div class="expr" id="expr"></div><div class="val" id="val">0</div></div>
+    <div class="keys" id="keys">
+      <button class="fn" data-k="C">C</button>
+      <button class="fn" data-k="±">±</button>
+      <button class="fn" data-k="%">%</button>
+      <button class="op" data-k="÷">÷</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="op" data-k="×">×</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button class="op" data-k="−">−</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button class="op" data-k="+">+</button>
+      <button class="zero" data-k="0">0</button>
+      <button data-k=".">.</button>
+      <button class="op" data-k="=">=</button>
+    </div>
+  </div>
+
+  <!-- 別班ビュー -->
+  <div id="beppanView">
+    <div class="b-head">
+      <div class="t1">CLASSIFIED</div>
+      <div class="t2">別班 隊員端末</div>
+      <div class="t3">この端末の存在は公式に否定されています</div>
+    </div>
+    <div class="tabs">
+      <button data-tab="cipher" class="on">🔐 暗号通信</button>
+      <button data-tab="mission">🎯 任務ボード</button>
+      <button data-tab="member">👤 隊員ファイル</button>
+      <button data-tab="emergency">🚨 緊急プロトコル</button>
+    </div>
+
+    <div class="panel on" id="panel-cipher">
+      <h3>暗号通信</h3>
+      <p>文章を入れると別班式の暗号に変換します。暗号はそのまま相手に送れます。</p>
+      <textarea id="plain" rows="3" placeholder="暗号化したい文章"></textarea>
+      <button class="abtn" id="encBtn">暗号化する</button>
+      <div class="out" id="cipherOut">—</div>
+      <textarea id="cipherIn" rows="2" placeholder="もらった暗号を貼る"></textarea>
+      <button class="abtn" id="decBtn">解読する</button>
+      <div class="out" id="plainOut">—</div>
+    </div>
+
+    <div class="panel" id="panel-mission">
+      <h3>任務ボード</h3>
+      <ul>
+        <li><b>任務A-07</b>：帰還者の動向監視（新宿上空の黒いゲート再出現に備える）</li>
+        <li><b>任務B-12</b>：エレナ・クロスの護衛（2年B組との共同戦線を維持）</li>
+        <li><b>任務C-03</b>：組織「ライブラリ」拠点の特定。接触者ジャック・レイ（推定Lv84）を追跡</li>
+        <li><b>任務Z-00</b>：ゼロによる「ステータスに頼らない戦闘」訓練の実施</li>
+      </ul>
+      <p class="warn">※ 決戦まで残り30日。本部からの追加指示を待て。</p>
+    </div>
+
+    <div class="panel" id="panel-member">
+      <h3>隊員ファイル</h3>
+      <div class="member"><b>ゼロ（藤原零）</b> <span class="lv">Lv 0</span><div>20年前の日本初のクラス転移、ただ2人の生存者の1人。触れた相手のスキル・魔法を3秒間無効化する「ゼロ化」の使い手。</div></div>
+      <div class="member"><b>エレナ・クロス</b> <span class="lv">転校生／保護対象</span><div>ライブラリのスパイとして送り込まれたが、別班に保護され共同戦線へ。</div></div>
+      <div class="member"><b>ジャック・レイ</b> <span class="lv">推定Lv 84</span><div>帰還者。ライブラリの接触者。現在追跡中。</div></div>
+      <div class="member"><b>ハチ</b> <span class="lv">Lv 42</span><div>新人隊員。帰還者レンと接触し、ヴェル（推定Lv78）との戦闘を経験。</div></div>
+      <div class="member"><b>2年B組（特別災害協力クラス）</b> <span class="lv">Lv 90超</span><div>魔王バアルを倒した32人。全員の能力は自衛隊の測定で「測定不能」。</div></div>
+    </div>
+
+    <div class="panel" id="panel-emergency">
+      <h3>緊急プロトコル</h3>
+      <p>端末が敵の手に渡りそうな場合のみ使用すること。</p>
+      <button class="abtn" id="boomBtn">⚠ 自爆プロトコル起動</button>
+      <div id="countNum">10</div>
+      <p id="boomMsg"></p>
+    </div>
+
+    <button id="lockBtn">🔒 ロックする（電卓に戻る）</button>
+  </div>
+</div>
+
+<script>
+/* ===== 電卓ロジック ===== */
+let expr = "";
+const valEl = document.getElementById("val");
+const exprEl = document.getElementById("expr");
+function show(){
+  valEl.textContent = expr === "" ? "0" : expr;
+}
+function calcValue(s){
+  const js = s.replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-");
+  if(!/^[0-9+\-*/.() ]+$/.test(js)) return null;
+  try {
+    const v = Function('"use strict"; return (' + js + ')')();
+    if(typeof v !== "number" || !isFinite(v)) return null;
+    return Math.round(v * 1e10) / 1e10;
+  } catch(e){ return null; }
+}
+document.getElementById("keys").addEventListener("click", e => {
+  const k = e.target.dataset.k;
+  if(!k) return;
+  if(k === "C"){ expr = ""; exprEl.textContent = ""; }
+  else if(k === "±"){ expr = expr.startsWith("-") ? expr.slice(1) : "-" + expr; }
+  else if(k === "%"){ const v = calcValue(expr); if(v !== null) expr = String(v/100); }
+  else if(k === "="){
+    /* 秘密コード判定：1015 と打って = で別班モード */
+    if(expr.replace(/\s/g,"") === "1015"){ unlock(); return; }
+    const v = calcValue(expr);
+    exprEl.textContent = expr + " =";
+    expr = v === null ? "" : String(v);
+    if(v === null) valEl.textContent = "エラー";
+    else show();
+    return;
+  }
+  else expr += k;
+  show();
+});
+function unlock(){
+  document.getElementById("calcView").style.display = "none";
+  document.getElementById("beppanView").style.display = "block";
+  expr = ""; exprEl.textContent = ""; show();
+  if(navigator.vibrate) navigator.vibrate([60,40,60]);
+}
+document.getElementById("lockBtn").addEventListener("click", () => {
+  document.getElementById("beppanView").style.display = "none";
+  document.getElementById("calcView").style.display = "block";
+});
+
+/* ===== タブ ===== */
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("on"));
+    btn.classList.add("on");
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("on"));
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("on");
+  });
+});
+
+/* ===== 暗号（五十音を数字コード化） ===== */
+const KANA = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽぁぃぅぇぉゃゅょっー・";
+function encode(text){
+  return text.split("").map(ch => {
+    const i = KANA.indexOf(ch);
+    if(i >= 0) return String(i + 10);
+    if(/[0-9]/.test(ch)) return "D" + ch;
+    if(ch === " " || ch === "　") return "/";
+    return "X" + ch;
+  }).join("-");
+}
+function decode(code){
+  return code.split("-").map(tok => {
+    if(!tok) return "";
+    if(tok.startsWith("D")) return tok.slice(1);
+    if(tok.startsWith("X")) return tok.slice(1);
+    if(tok === "/") return " ";
+    const i = parseInt(tok, 10) - 10;
+    return (i >= 0 && i < KANA.length) ? KANA[i] : "？";
+  }).join("");
+}
+document.getElementById("encBtn").addEventListener("click", () => {
+  const t = document.getElementById("plain").value.trim();
+  document.getElementById("cipherOut").textContent = t ? encode(t) : "文章を入れてね（ひらがな推奨）";
+});
+document.getElementById("decBtn").addEventListener("click", () => {
+  const t = document.getElementById("cipherIn").value.trim();
+  document.getElementById("plainOut").textContent = t ? decode(t) : "暗号を貼ってね";
+});
+
+/* ===== 自爆プロトコル（ジョーク） ===== */
+let booming = false;
+document.getElementById("boomBtn").addEventListener("click", () => {
+  if(booming) return;
+  booming = true;
+  const num = document.getElementById("countNum");
+  const msg = document.getElementById("boomMsg");
+  num.style.display = "block";
+  msg.textContent = "";
+  let n = 10;
+  num.textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if(n > 0){ num.textContent = n; if(navigator.vibrate) navigator.vibrate(50); }
+    else {
+      clearInterval(iv);
+      num.textContent = "💥";
+      msg.innerHTML = "……なんて、ウソです。<br>別班の端末は自爆しません。友達をビビらせる用です。";
+      booming = false;
+    }
+  }, 700);
+});
+</script>
+</body>
+</html>
