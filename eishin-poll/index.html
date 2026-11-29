@@ -14,8 +14,10 @@
   h1 { text-align:center; font-size:27px; line-height:1.5; }
   h1 .name { color:#ffd166; font-size:32px; }
   .sub { text-align:center; color:#999; font-size:13px; line-height:1.7; }
+  #live { text-align:center; font-size:14px; color:#ffd166; min-height:20px; }
   .vote-btn { width:100%; padding:26px 16px; font-size:23px; font-weight:bold; border-radius:16px; border:2px solid #3a3a52; background:#1b1b28; color:#fff; cursor:pointer; }
   .vote-btn:active { transform:scale(.98); }
+  .vote-btn:disabled { opacity:.5; }
   #btnYes { border-color:#ffd166; }
   #btnNo { border-color:#7aa2ff; }
   .vote-btn small { display:block; font-size:13px; font-weight:normal; color:#aaa; margin-top:6px; }
@@ -37,6 +39,7 @@
   <div class="breaking">緊急アンケート実施中</div>
   <h1><span class="name">下田瑛心</span> は<br>イケメンか？</h1>
   <div class="sub">国民の審判が今、くだる。<br>正直に答えること。嘘はバレる。</div>
+  <div id="live">みんなの投票を読み込み中……</div>
 
   <div id="voteArea">
     <button class="vote-btn" id="btnYes">イケメン<small>文句なしのイケメンだと思う</small></button>
@@ -55,43 +58,56 @@
     </div>
     <div id="total"></div>
     <div id="comment"></div>
-    <button id="revote">投票し直す</button>
+    <button id="revote">投票画面に戻る</button>
   </div>
 
-  <div class="note">※ 集計はこのスマホの中だけで行われます。<br>結果は下田瑛心本人には自動で届きません。本人に見せるかどうかは、あなたの優しさ次第です。</div>
+  <div class="note">※ 集計はネット経由で全員共有です。みんなの票がリアルタイムで合算されます。<br>同じスマホからは同じ選択に二重投票できない仕様。前の票の取り消しはできません。</div>
 </div>
 
 <script>
 "use strict";
-const KEY = "eishinPoll";
-function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e){ return {}; } }
-function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); }
+const NS = "eishin-ikemen-ao-2026";
+const API = "https://abacus.jasoncameron.dev";
+const KEY = "eishinPollV2";
+
+function loadLocal(){ try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e){ return {}; } }
+function saveLocal(d){ localStorage.setItem(KEY, JSON.stringify(d)); }
+
+async function getCount(key){
+  const r = await fetch(API + "/get/" + NS + "/" + key);
+  if(!r.ok) throw new Error("get failed");
+  const j = await r.json();
+  return j.value || 0;
+}
+async function hitCount(key){
+  const r = await fetch(API + "/hit/" + NS + "/" + key);
+  if(!r.ok) throw new Error("hit failed");
+  const j = await r.json();
+  return j.value || 0;
+}
+async function fetchBoth(){
+  const yes = await getCount("yes");
+  const no = await getCount("not");
+  return { yes, no };
+}
 
 const commentsYes = [
   "その判断、正しい。瑛心の時代が来た。",
   "イケメン票を入れたあなたも、見る目がある。",
-  "確定です。下田瑛心はイケメンです。（このスマホ調べ）"
+  "みんなの票に、あなたの1票が加わった。"
 ];
 const commentsNo = [
   "辛口評価……！ でも正直さは大事。",
   "この結果を瑛心に見せるかは、よく考えてからにしよう。",
-  "イケメンじゃない票が入りました。本人のメンタルが心配です。"
+  "イケメンじゃない票が増えました。本人のメンタルが心配です。"
 ];
 
-function vote(choice){
-  const d = load();
-  d.yes = d.yes || 0;
-  d.no = d.no || 0;
-  if(d.myVote === "yes") d.yes--;
-  if(d.myVote === "no") d.no--;
-  if(choice === "yes") d.yes++; else d.no++;
-  d.myVote = choice;
-  save(d);
-  showResult(choice);
+function renderLive(c){
+  document.getElementById("live").textContent =
+    "速報：イケメン " + c.yes + "票 ／ イケメンじゃない " + c.no + "票";
 }
-function showResult(choice){
-  const d = load();
-  const yes = d.yes || 0, no = d.no || 0, total = yes + no;
+function showResult(counts, choice){
+  const yes = counts.yes, no = counts.no, total = yes + no;
   const pctY = total ? Math.round(yes / total * 100) : 0;
   const pctN = total ? 100 - pctY : 0;
   document.getElementById("voteArea").style.display = "none";
@@ -103,9 +119,32 @@ function showResult(choice){
   });
   document.getElementById("pctYes").textContent = pctY + "%（" + yes + "票）";
   document.getElementById("pctNo").textContent = pctN + "%（" + no + "票）";
-  document.getElementById("total").textContent = "投票総数：" + total + "票（このスマホ内）";
+  document.getElementById("total").textContent = "投票総数：" + total + "票（みんなの合計）";
   const pool = choice === "yes" ? commentsYes : commentsNo;
   document.getElementById("comment").textContent = pool[Math.floor(Math.random() * pool.length)];
+  renderLive(counts);
+}
+
+let voting = false;
+async function vote(choice){
+  if(voting) return;
+  voting = true;
+  const btns = [document.getElementById("btnYes"), document.getElementById("btnNo")];
+  btns.forEach(b => b.disabled = true);
+  const local = loadLocal();
+  try{
+    if(local.myVote !== choice){
+      await hitCount(choice === "yes" ? "yes" : "not");
+      local.myVote = choice;
+      saveLocal(local);
+    }
+    const counts = await fetchBoth();
+    showResult(counts, choice);
+  }catch(e){
+    document.getElementById("live").textContent = "通信エラー。電波のいいところでもう一度試して。";
+  }
+  btns.forEach(b => b.disabled = false);
+  voting = false;
 }
 document.getElementById("btnYes").onclick = () => vote("yes");
 document.getElementById("btnNo").onclick = () => vote("no");
@@ -113,8 +152,18 @@ document.getElementById("revote").onclick = () => {
   document.getElementById("result").style.display = "none";
   document.getElementById("voteArea").style.display = "block";
 };
-const d0 = load();
-if(d0.myVote) showResult(d0.myVote);
+
+// 開いた時点でみんなの票数を表示
+(async () => {
+  try{
+    const counts = await fetchBoth();
+    renderLive(counts);
+    const local = loadLocal();
+    if(local.myVote) showResult(counts, local.myVote);
+  }catch(e){
+    document.getElementById("live").textContent = "票数を読み込めなかった（通信エラー）";
+  }
+})();
 </script>
 </body>
 </html>
