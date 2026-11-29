@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#111118">
+<title>緊急アンケート｜下田瑛心はイケメンか？</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { background:#111118; color:#f2f2f2; font-family:"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; }
+  #app { width:100%; max-width:520px; padding:28px 18px; display:flex; flex-direction:column; gap:18px; min-height:100vh; }
+  .breaking { background:#e63946; color:#fff; font-weight:bold; text-align:center; padding:8px; border-radius:8px; letter-spacing:4px; font-size:14px; animation:blink 1.2s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:.65; } }
+  h1 { text-align:center; font-size:27px; line-height:1.5; }
+  h1 .name { color:#ffd166; font-size:32px; }
+  .sub { text-align:center; color:#999; font-size:13px; line-height:1.7; }
+  .vote-btn { width:100%; padding:26px 16px; font-size:23px; font-weight:bold; border-radius:16px; border:2px solid #3a3a52; background:#1b1b28; color:#fff; cursor:pointer; }
+  .vote-btn:active { transform:scale(.98); }
+  #btnYes { border-color:#ffd166; }
+  #btnNo { border-color:#7aa2ff; }
+  .vote-btn small { display:block; font-size:13px; font-weight:normal; color:#aaa; margin-top:6px; }
+  #result { display:none; flex-direction:column; gap:14px; }
+  .bar-row { font-size:15px; }
+  .bar-row .label { display:flex; justify-content:space-between; margin-bottom:6px; }
+  .bar { height:26px; background:#262633; border-radius:8px; overflow:hidden; }
+  .bar > div { height:100%; width:0; transition:width .8s ease; }
+  #barYes > div { background:linear-gradient(90deg,#ffb703,#ffd166); }
+  #barNo > div { background:linear-gradient(90deg,#4361ee,#7aa2ff); }
+  #comment { background:#17171f; border:1px solid #2c2c3a; border-radius:12px; padding:16px; font-size:15px; line-height:1.8; text-align:center; }
+  #total { text-align:center; color:#888; font-size:13px; }
+  #revote { background:none; border:none; color:#7aa2ff; font-size:14px; text-decoration:underline; cursor:pointer; padding:8px; }
+  .note { text-align:center; color:#555; font-size:11px; line-height:1.7; margin-top:auto; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="breaking">緊急アンケート実施中</div>
+  <h1><span class="name">下田瑛心</span> は<br>イケメンか？</h1>
+  <div class="sub">国民の審判が今、くだる。<br>正直に答えること。嘘はバレる。</div>
+
+  <div id="voteArea">
+    <button class="vote-btn" id="btnYes">イケメン<small>文句なしのイケメンだと思う</small></button>
+    <div style="height:12px"></div>
+    <button class="vote-btn" id="btnNo">イケメンじゃない<small>残念ながら違うと思う</small></button>
+  </div>
+
+  <div id="result">
+    <div class="bar-row">
+      <div class="label"><span>イケメン</span><span id="pctYes">0%</span></div>
+      <div class="bar" id="barYes"><div></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="label"><span>イケメンじゃない</span><span id="pctNo">0%</span></div>
+      <div class="bar" id="barNo"><div></div></div>
+    </div>
+    <div id="total"></div>
+    <div id="comment"></div>
+    <button id="revote">投票し直す</button>
+  </div>
+
+  <div class="note">※ 集計はこのスマホの中だけで行われます。<br>結果は下田瑛心本人には自動で届きません。本人に見せるかどうかは、あなたの優しさ次第です。</div>
+</div>
+
+<script>
+"use strict";
+const KEY = "eishinPoll";
+function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e){ return {}; } }
+function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); }
+
+const commentsYes = [
+  "その判断、正しい。瑛心の時代が来た。",
+  "イケメン票を入れたあなたも、見る目がある。",
+  "確定です。下田瑛心はイケメンです。（このスマホ調べ）"
+];
+const commentsNo = [
+  "辛口評価……！ でも正直さは大事。",
+  "この結果を瑛心に見せるかは、よく考えてからにしよう。",
+  "イケメンじゃない票が入りました。本人のメンタルが心配です。"
+];
+
+function vote(choice){
+  const d = load();
+  d.yes = d.yes || 0;
+  d.no = d.no || 0;
+  if(d.myVote === "yes") d.yes--;
+  if(d.myVote === "no") d.no--;
+  if(choice === "yes") d.yes++; else d.no++;
+  d.myVote = choice;
+  save(d);
+  showResult(choice);
+}
+function showResult(choice){
+  const d = load();
+  const yes = d.yes || 0, no = d.no || 0, total = yes + no;
+  const pctY = total ? Math.round(yes / total * 100) : 0;
+  const pctN = total ? 100 - pctY : 0;
+  document.getElementById("voteArea").style.display = "none";
+  const r = document.getElementById("result");
+  r.style.display = "flex";
+  requestAnimationFrame(() => {
+    document.querySelector("#barYes > div").style.width = pctY + "%";
+    document.querySelector("#barNo > div").style.width = pctN + "%";
+  });
+  document.getElementById("pctYes").textContent = pctY + "%（" + yes + "票）";
+  document.getElementById("pctNo").textContent = pctN + "%（" + no + "票）";
+  document.getElementById("total").textContent = "投票総数：" + total + "票（このスマホ内）";
+  const pool = choice === "yes" ? commentsYes : commentsNo;
+  document.getElementById("comment").textContent = pool[Math.floor(Math.random() * pool.length)];
+}
+document.getElementById("btnYes").onclick = () => vote("yes");
+document.getElementById("btnNo").onclick = () => vote("no");
+document.getElementById("revote").onclick = () => {
+  document.getElementById("result").style.display = "none";
+  document.getElementById("voteArea").style.display = "block";
+};
+const d0 = load();
+if(d0.myVote) showResult(d0.myVote);
+</script>
+</body>
+</html>
