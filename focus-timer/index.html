@@ -24,6 +24,8 @@
   button.selected { background:#e63946; border-color:#e63946; }
   #startBtn { background:#e63946; border-color:#e63946; font-size:20px; padding:16px; width:100%; font-weight:bold; letter-spacing:3px; }
   #giveupBtn { background:#14141d; color:#ff7b6b; border-color:#5a2230; width:100%; display:none; user-select:none; -webkit-user-select:none; touch-action:none; }
+  #sirenStop { background:#e63946; border-color:#ff5964; color:#fff; font-size:20px; font-weight:bold; width:100%; padding:20px; display:none; animation:blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { background:#7f1d1d; } }
   #stats { background:#12121a; border:1px solid #262633; border-radius:12px; padding:14px; font-size:14px; line-height:2; }
   #stats b { color:#ffd166; }
   .warn { color:#ff7b6b !important; }
@@ -51,6 +53,7 @@
 
   <button id="startBtn">集中スタート</button>
   <button id="giveupBtn">ギブアップ（5秒長押し）</button>
+  <button id="sirenStop">🚨 タップでサイレン停止 🚨</button>
 
   <div id="stats">
     今日の集中：<b id="todayMin">0</b> 分<br>
@@ -111,8 +114,38 @@ function beep(freq, dur, when){
     o.start(t); o.stop(t + dur);
   }catch(e){}
 }
-function alarm(){ for(let i=0;i<4;i++){ beep(880, 0.18, i*0.25); } buzz([120,60,120]); }
-function fanfare(){ [523,659,784,1046].forEach((f,i)=>beep(f,0.22,i*0.16)); buzz([80,60,80,60,200]); }
+function alarm(){ startSiren(); }
+function fanfare(){ startSiren(); }
+
+// ===== パトカーサイレン（止めるまで鳴り続ける） =====
+let sirenOsc = null, sirenGain = null, sirenInt = null;
+function startSiren(){
+  initAudio();
+  if(sirenOsc) return;
+  try{
+    sirenOsc = audioCtx.createOscillator();
+    sirenGain = audioCtx.createGain();
+    sirenOsc.type = "triangle";
+    sirenGain.gain.value = 0.18;
+    sirenOsc.frequency.value = 960;
+    sirenOsc.connect(sirenGain); sirenGain.connect(audioCtx.destination);
+    sirenOsc.start();
+    let hi = true;
+    sirenInt = setInterval(() => {
+      if(!sirenOsc) return;
+      hi = !hi;
+      sirenOsc.frequency.setValueAtTime(hi ? 960 : 770, audioCtx.currentTime);
+    }, 380);
+    buzz([200,80,200,80,200]);
+    document.getElementById("sirenStop").style.display = "block";
+  }catch(e){}
+}
+function stopSiren(){
+  if(sirenInt){ clearInterval(sirenInt); sirenInt = null; }
+  if(sirenOsc){ try{ sirenOsc.stop(); }catch(e){} sirenOsc = null; }
+  document.getElementById("sirenStop").style.display = "none";
+}
+document.getElementById("sirenStop").onclick = () => { stopSiren(); };
 function buzz(pattern){ try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
 function initAudio(){
   try{
@@ -156,6 +189,7 @@ function releaseWake(){ try{ if(wakeLock){ wakeLock.release(); wakeLock = null; 
 startBtn.onclick = () => {
   if(running) return;
   initAudio();
+  stopSiren();
   running = true;
   phase = "focus";
   remainSec = totalSec;
@@ -235,6 +269,7 @@ giveupBtn.addEventListener("pointercancel", holdEnd);
 giveupBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 function giveUp(){
   running = false;
+  stopSiren();
   clearInterval(timerId);
   clearInterval(cheerTimer);
   releaseWake();
@@ -251,14 +286,23 @@ function giveUp(){
   render();
 }
 
-// ===== サボり検知（画面を離れたら） =====
+// ===== サボり検知（5秒以上画面を離れたら） =====
+// 通知をチラッと見るだけ（5秒未満）なら検知しない
+let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
-  if(running && phase === "focus" && document.hidden){
-    addStat("cheat", 1);
-    msgEl.textContent = "……今、画面離れただろ。サボり検知 +1";
-    msgEl.classList.add("warn");
-    setTimeout(()=>{ msgEl.classList.remove("warn"); }, 4000);
-    alarm();
+  if(!running || phase !== "focus") return;
+  if(document.hidden){
+    hiddenAt = Date.now();
+  } else if(hiddenAt){
+    const away = Date.now() - hiddenAt;
+    hiddenAt = 0;
+    if(away >= 5000){
+      addStat("cheat", 1);
+      msgEl.textContent = "……サボったな。サボり検知 +1（サイレンはタップで止まる）";
+      msgEl.classList.add("warn");
+      setTimeout(()=>{ msgEl.classList.remove("warn"); }, 4000);
+      startSiren();
+    }
   }
 });
 window.addEventListener("beforeunload", (e) => {
