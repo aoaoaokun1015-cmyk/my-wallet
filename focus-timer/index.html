@@ -286,8 +286,8 @@ function giveUp(){
   render();
 }
 
-// ===== サボり検知（5秒以上画面を離れたら） =====
-// 通知をチラッと見るだけ（5秒未満）なら検知しない
+// ===== サボり検知（2秒以上画面を離れたら） =====
+// 通知をチラッと見るだけ（2秒未満）なら検知しない
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if(!running || phase !== "focus") return;
@@ -296,7 +296,7 @@ document.addEventListener("visibilitychange", () => {
   } else if(hiddenAt){
     const away = Date.now() - hiddenAt;
     hiddenAt = 0;
-    if(away >= 5000){
+    if(away >= 2000){
       addStat("cheat", 1);
       msgEl.textContent = "……サボったな。サボり検知 +1（サイレンはタップで止まる）";
       msgEl.classList.add("warn");
