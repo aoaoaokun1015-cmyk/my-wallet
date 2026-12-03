@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HyperOS 4 シミュレーター</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html,body { height:100%; }
+  body {
+    font-family: "MiSans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    background:#0b0e1a radial-gradient(1200px 800px at 70% -10%, #23306b 0%, transparent 60%), radial-gradient(900px 700px at 10% 110%, #3b1d5e 0%, transparent 55%);
+    display:flex; align-items:center; justify-content:center; min-height:100dvh; overflow:hidden;
+  }
+  /* ===== Phone frame ===== */
+  .phone {
+    position:relative; width:min(400px, 100vw); height:min(844px, 100dvh);
+    background:#000; border-radius:min(48px, 6vw); overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 0 3px #2a2f3a, 0 0 0 6px #0c0e12;
+  }
+  @media (max-width:480px){ .phone{ border-radius:0; box-shadow:none; } }
+  .screen { position:absolute; inset:0; overflow:hidden; background:#10131f; }
+  .wallpaper {
+    position:absolute; inset:0;
+    background:
+      radial-gradient(600px 400px at 85% 8%, rgba(255,140,90,.55), transparent 60%),
+      radial-gradient(700px 500px at 10% 30%, rgba(64,120,255,.6), transparent 60%),
+      radial-gradient(800px 600px at 50% 100%, rgba(150,60,220,.55), transparent 60%),
+      linear-gradient(160deg, #1a2350 0%, #0d1030 55%, #160a2e 100%);
+    transition:filter .25s;
+  }
+  /* punch-hole camera */
+  .holecam { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:14px; height:14px; border-radius:50%; background:#05070c; box-shadow:inset 0 0 3px 2px #1b2740; z-index:200; }
+  /* ===== Status bar ===== */
+  .statusbar {
+    position:absolute; top:0; left:0; right:0; height:38px; z-index:150;
+    display:flex; align-items:center; justify-content:space-between; padding:4px 22px 0;
+    color:#fff; font-size:13.5px; font-weight:600; letter-spacing:.02em;
+    text-shadow:0 1px 4px rgba(0,0,0,.35); cursor:pointer;
+  }
+  .statusbar .sicons { display:flex; align-items:center; gap:6px; font-size:12px; }
+  .batt { display:inline-flex; align-items:center; gap:3px; }
+  .battbox { width:24px; height:12px; border:1.5px solid rgba(255,255,255,.85); border-radius:4px; position:relative; padding:1.5px; }
+  .battbox::after { content:""; position:absolute; right:-5px; top:3px; width:3px; height:5px; background:rgba(255,255,255,.85); border-radius:0 2px 2px 0; }
+  .battfill { height:100%; background:#fff; border-radius:1.5px; transition:width .5s; }
+  .battfill.low { background:#ff5a4e; }
+  /* ===== Layers ===== */
+  .layer { position:absolute; inset:0; display:flex; flex-direction:column; }
+  .hidden { display:none !important; }
+  /* ===== Lock screen ===== */
+  #lockLayer { z-index:120; align-items:center; padding-top:96px; color:#fff; }
+  #lockLayer .locktime { font-size:84px; font-weight:200; letter-spacing:-.01em; line-height:1; text-shadow:0 4px 30px rgba(0,0,0,.35); font-variant-numeric:tabular-nums; }
+  #lockLayer .lockdate { margin-top:8px; font-size:16px; opacity:.92; }
+  .locknotifs { margin-top:34px; width:86%; display:flex; flex-direction:column; gap:10px; }
+  .notif { background:rgba(28,30,44,.55); backdrop-filter:blur(18px); border-radius:20px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; box-shadow:0 6px 24px rgba(0,0,0,.25); }
+  .notif .nicon { width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none; }
+  .notif .ntitle { font-size:13px; font-weight:700; }
+  .notif .nbody { font-size:13px; opacity:.85; margin-top:1px; }
+  .notif .ntime { margin-left:auto; font-size:11px; opacity:.6; flex:none; }
+  .unlockhint { position:absolute; bottom:44px; left:0; right:0; text-align:center; font-size:13px; opacity:.85; animation:bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-6px);} }
+  .lockshortcuts { position:absolute; bottom:70px; left:0; right:0; display:flex; justify-content:space-between; padding:0 42px; }
+  .lockshortcuts .sc { width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.16); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; }
+  /* ===== Home screen ===== */
+  #homeLayer { z-index:100; padding:52px 18px 0; }
+  .widget {
+    background:rgba(255,255,255,.14); backdrop-filter:blur(16px); border-radius:26px;
+    padding:16px 18px; color:#fff; display:flex; justify-content:space-between; align-items:center;
+    box-shadow:0 8px 28px rgba(0,0,0,.22); margin:2px 4px 20px; cursor:pointer;
+  }
+  .widget .wtime { font-size:40px; font-weight:300; font-variant-numeric:tabular-nums; line-height:1; }
+  .widget .wdate { font-size:13px; opacity:.85; margin-top:5px; }
+  .widget .wweather { text-align:right; }
+  .widget .wtemp { font-size:30px; font-weight:300; }
+  .widget .wcond { font-size:12.5px; opacity:.85; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:20px 8px; padding:0 4px; }
+  .app { display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer; }
+  .app:active .aicon { transform:scale(.88); }
+  .aicon { width:58px; height:58px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:29px; box-shadow:0 5px 14px rgba(0,0,0,.28); transition:transform .12s; position:relative; }
+  .app .aname { font-size:11.5px; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.5); }
+  .badge { position:absolute; top:-5px; right:-5px; background:#ff3b30; color:#fff; font-size:10.5px; font-weight:700; min-width:19px; height:19px; border-radius:10px; display:flex; align-items:center; justify-content:center; padding:0 5px; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+  .dock {
+    position:absolute; left:14px; right:14px; bottom:26px;
+    background:rgba(255,255,255,.16); backdrop-filter:blur(20px); border-radius:28px;
+    display:flex; justify-content:space-around; padding:10px 6px;
+  }
+  .dock .app .aname { display:none; }
+  .dock .aicon { width:56px; height:56px; }
+  .homebar { position:absolute; bottom:7px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:3px; background:rgba(255,255,255,.92); z-index:160; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .pagedots { position:absolute; bottom:112px; left:0; right:0; display:flex; justify-content:center; gap:6px; }
+  .pagedots span { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.45); }
+  .pagedots span.on { background:#fff; }
+  /* ===== Control center ===== */
+  #ccLayer { z-index:170; background:rgba(16,18,30,.45); backdrop-filter:blur(28px); padding:56px 20px 20px; transform:translateY(-102%); transition:transform .38s cubic-bezier(.32,.9,.35,1); }
+  #ccLayer.open { transform:translateY(0); }
+  .ccgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .tile { background:rgba(255,255,255,.13); border-radius:22px; aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#fff; font-size:11px; cursor:pointer; transition:background .2s; }
+  .tile .ticon { font-size:23px; }
+  .tile.on { background:#2f7bff; }
+  .tile.warm.on { background:#ff9f0a; }
+  .ccwide { margin-top:12px; background:rgba(255,255,255,.13); border-radius:22px; padding:14px 16px; color:#fff; }
+  .ccwide label { font-size:12.5px; opacity:.85; display:block; margin-bottom:8px; }
+  input[type=range] { width:100%; accent-color:#2f7bff; height:26px; }
+  .ccclose { margin-top:16px; text-align:center; color:rgba(255,255,255,.75); font-size:13px; cursor:pointer; }
+  /* ===== App window ===== */
+  #appLayer { z-index:130; background:#f2f3f7; transform:translateY(3%) scale(.97); opacity:0; pointer-events:none; transition:all .28s cubic-bezier(.32,.9,.35,1); }
+  #appLayer.open { transform:none; opacity:1; pointer-events:auto; }
+  .apphead { padding:48px 20px 10px; display:flex; align-items:center; gap:10px; background:inherit; }
+  .apphead .back { font-size:22px; color:#2f7bff; cursor:pointer; padding:2px 6px; margin-left:-6px; }
+  .apphead h2 { font-size:21px; font-weight:700; color:#14161c; }
+  .appbody { flex:1; overflow-y:auto; padding:6px 16px 34px; }
+  /* settings */
+  .card { background:#fff; border-radius:18px; overflow:hidden; margin-bottom:14px; }
+  .row { display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid #eef0f4; font-size:15px; color:#1c1e24; }
+  .row:last-child { border-bottom:none; }
+  .row .ricon { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; }
+  .row .rsub { font-size:12px; color:#8a8f9c; margin-top:1px; }
+  .row .rval { margin-left:auto; color:#9aa0ae; font-size:14px; }
+  .switch { margin-left:auto; width:48px; height:28px; border-radius:14px; background:#d8dbe2; position:relative; cursor:pointer; transition:background .2s; flex:none; }
+  .switch::after { content:""; position:absolute; top:2.5px; left:3px; width:23px; height:23px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); transition:left .2s; }
+  .switch.on { background:#2f7bff; }
+  .switch.on::after { left:22px; }
+  .profile { display:flex; align-items:center; gap:14px; padding:18px 16px; }
+  .avatar { width:56px; height:56px; border-radius:50%; background:linear-gradient(135deg,#ffb35c,#ff6a88); display:flex; align-items:center; justify-content:center; font-size:28px; }
+  .storagebar { height:8px; background:#e8eaef; border-radius:4px; overflow:hidden; margin-top:8px; }
+  .storagebar i { display:block; height:100%; width:63%; background:linear-gradient(90deg,#2f7bff,#7ab5ff); }
+  /* generic buttons */
+  .bigbtn { display:block; width:100%; padding:14px; border:none; border-radius:14px; background:#2f7bff; color:#fff; font-size:16px; font-weight:600; cursor:pointer; }
+  .bigbtn:active { opacity:.8; }
+  /* calculator */
+  .calc-disp { background:#14161c; color:#fff; border-radius:18px; padding:22px 18px; font-size:40px; text-align:right; min-height:92px; word-break:break-all; font-variant-numeric:tabular-nums; margin-bottom:12px; }
+  .calc-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .calc-grid button { padding:17px 0; font-size:19px; border:none; border-radius:50%; background:#fff; color:#14161c; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .calc-grid button.op { background:#ff9f0a; color:#fff; }
+  .calc-grid button.fn { background:#e6e8ee; }
+  /* gallery */
+  .gal-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; }
+  .gal-grid .ph { aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:30px; overflow:hidden; }
+  .gal-grid img { width:100%; height:100%; object-fit:cover; }
+  /* camera */
+  .camwrap { background:#000; border-radius:20px; overflow:hidden; position:relative; aspect-ratio:3/4; }
+  .camwrap video { width:100%; height:100%; object-fit:cover; }
+  .camfallback { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; gap:8px; background:radial-gradient(400px 300px at 70% 20%, #35508f, transparent), linear-gradient(170deg,#23304f,#0c0f1e); font-size:15px; text-align:center; padding:20px; }
+  .shutterrow { display:flex; align-items:center; justify-content:center; gap:26px; margin-top:16px; }
+  .shutter { width:68px; height:68px; border-radius:50%; background:#fff; border:5px solid #d9dce3; cursor:pointer; }
+  .shutter:active { background:#cfd4dd; }
+  /* clock */
+  .clockface { text-align:center; padding:26px 0 8px; }
+  .clockface .ctime { font-size:56px; font-weight:250; font-variant-numeric:tabular-nums; color:#14161c; }
+  .clockface .cdate { color:#8a8f9c; font-size:14px; margin-top:4px; }
+  .sw-disp { font-size:44px; text-align:center; font-variant-numeric:tabular-nums; padding:14px 0; color:#14161c; }
+  .btnrow { display:flex; gap:10px; }
+  .btnrow button { flex:1; padding:12px; border:none; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer; background:#e8eaef; color:#14161c; }
+  .btnrow button.primary { background:#2f7bff; color:#fff; }
+  /* memo */
+  textarea.memo { width:100%; min-height:300px; border:none; border-radius:18px; padding:16px; font-size:16px; font-family:inherit; resize:vertical; background:#fff; color:#14161c; outline:none; }
+  /* dialer */
+  .dial-disp { text-align:center; font-size:34px; min-height:52px; letter-spacing:.06em; color:#14161c; font-variant-numeric:tabular-nums; }
+  .dial-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:280px; margin:6px auto; }
+  .dial-grid button { padding:13px 0; font-size:23px; border:none; border-radius:50%; background:#fff; cursor:pointer; color:#14161c; box-shadow:0 1px 3px rgba(0,0,0,.07); }
+  .callbtn { width:62px; height:62px; border-radius:50%; background:#30c48d; color:#fff; font-size:27px; border:none; cursor:pointer; display:block; margin:12px auto 0; }
+  .calling { text-align:center; padding-top:36px; }
+  .calling .cav { width:96px; height:96px; border-radius:50%; background:linear-gradient(135deg,#7ab5ff,#2f7bff); margin:0 auto 16px; display:flex; align-items:center; justify-content:center; font-size:44px; }
+  /* messages */
+  .chatbox { display:flex; flex-direction:column; gap:9px; padding-bottom:10px; }
+  .msg { max-width:76%; padding:10px 13px; border-radius:18px; font-size:14.5px; line-height:1.45; }
+  .msg.them { background:#fff; align-self:flex-start; border-bottom-left-radius:6px; color:#14161c; }
+  .msg.me { background:#2f7bff; color:#fff; align-self:flex-end; border-bottom-right-radius:6px; }
+  .chatinput { display:flex; gap:8px; }
+  .chatinput input { flex:1; padding:12px 14px; border-radius:22px; border:1px solid #dde0e7; font-size:15px; outline:none; font-family:inherit; }
+  .chatinput button { padding:0 18px; border:none; border-radius:22px; background:#2f7bff; color:#fff; font-weight:600; cursor:pointer; }
+  /* weather */
+  .whero { background:linear-gradient(160deg,#3a7bd5,#274b9f); color:#fff; border-radius:22px; padding:22px; margin-bottom:14px; }
+  .whero .wt { font-size:52px; font-weight:250; }
+  .wrow { display:flex; justify-content:space-between; padding:11px 4px; border-bottom:1px solid #e7e9ef; font-size:15px; color:#1c1e24; }
+  .wrow:last-child { border-bottom:none; }
+  /* music */
+  .disc { width:190px; height:190px; border-radius:50%; margin:22px auto; background:conic-gradient(#2b2f3d,#454b61,#2b2f3d,#59617a,#2b2f3d); display:flex; align-items:center; justify-content:center; box-shadow:0 14px 34px rgba(0,0,0,.3); }
+  .disc.playing { animation:spin 7s linear infinite; }
+  .disc i { width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,#ffb35c,#ff6a88); display:flex; align-items:center; justify-content:center; font-size:30px; font-style:normal; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .prog { height:5px; background:#e2e5ec; border-radius:3px; overflow:hidden; margin:16px 6px 6px; }
+  .prog i { display:block; height:100%; width:0%; background:#2f7bff; }
+  .mctrl { display:flex; justify-content:center; align-items:center; gap:30px; font-size:26px; margin-top:12px; }
+  .mctrl .play { width:62px; height:62px; border-radius:50%; background:#2f7bff; color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px; cursor:pointer; border:none; }
+  .flashoverlay { position:absolute; inset:0; background:#fffbe8; z-index:180; display:none; }
+  .toast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); background:rgba(20,22,30,.92); color:#fff; padding:10px 18px; border-radius:20px; font-size:13.5px; z-index:190; opacity:0; pointer-events:none; transition:all .3s; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .sidebtn { position:absolute; right:-7px; top:170px; width:4px; height:86px; background:#3a3f4c; border-radius:2px; cursor:pointer; z-index:210; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen" id="screen">
+    <div class="wallpaper" id="wallpaper"></div>
+
+    <!-- Status bar -->
+    <div class="statusbar" id="statusbar">
+      <span id="sbTime">--:--</span>
+      <span class="sicons">
+        <span id="sbAir" class="hidden">✈️</span>
+        <span id="sbNet">5G</span>
+        <span id="sbWifi">📶</span>
+        <span class="batt"><span id="sbBattPct">82%</span><span class="battbox"><span class="battfill" id="sbBattFill" style="width:82%"></span></span></span>
+      </span>
+    </div>
+
+    <!-- Lock screen -->
+    <div class="layer" id="lockLayer">
+      <div class="locktime" id="lockTime">--:--</div>
+      <div class="lockdate" id="lockDate">--</div>
+      <div class="locknotifs">
+        <div class="notif"><div class="nicon" style="background:#ff5f8f">💬</div><div><div class="ntitle">メッセージ ・ 瑛心</div><div class="nbody">HyperOS 4もう触った？やばいらしいよ</div></div><span class="ntime">今</span></div>
+        <div class="notif"><div class="nicon" style="background:#2f7bff">⬆️</div><div><div class="ntitle">システムアップデート</div><div class="nbody">HyperOS 4.0.1 安定版が利用可能です（妄想）</div></div><span class="ntime">3分前</span></div>
+      </div>
+      <div class="lockshortcuts">
+        <div class="sc" id="lockFlash">🔦</div>
+        <div class="sc" id="lockCam">📷</div>
+      </div>
+      <div class="unlockhint">⬆ タップ or 上にスワイプでロック解除</div>
+    </div>
+
+    <!-- Home screen -->
+    <div class="layer hidden" id="homeLayer">
+      <div class="widget" id="homeWidget">
+        <div><div class="wtime" id="wTime">--:--</div><div class="wdate" id="wDate">--</div></div>
+        <div class="wweather"><div class="wtemp">☀️ 14°</div><div class="wcond">広島市 ・ 晴れ</div></div>
+      </div>
+      <div class="grid" id="appGrid"></div>
+      <div class="pagedots"><span class="on"></span><span></span></div>
+      <div class="dock" id="dock"></div>
+    </div>
+
+    <!-- App window -->
+    <div class="layer" id="appLayer">
+      <div class="apphead"><span class="back" id="appBack">‹</span><h2 id="appTitle">アプリ</h2></div>
+      <div class="appbody" id="appBody"></div>
+    </div>
+
+    <!-- Control center -->
+    <div class="layer" id="ccLayer">
+      <div class="ccgrid" id="ccGrid"></div>
+      <div class="ccwide"><label>🔆 画面の明るさ</label><input type="range" id="brightRange" min="35" max="100" value="100"></div>
+      <div class="ccwide"><label>🔊 音量</label><input type="range" id="volRange" min="0" max="100" value="60"></div>
+      <div class="ccclose" id="ccClose">タップで閉じる</div>
+    </div>
+
+    <div class="flashoverlay" id="flashOverlay"></div>
+    <div class="holecam"></div>
+    <div class="homebar" id="homeBar"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="sidebtn" id="powerBtn" title="電源ボタン"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const state = {
+  wifi:true, bt:true, airplane:false, flash:false, dnd:false, rotate:true,
+  battery:82, photos:[], currentApp:null, playing:false, prog:0
+};
+const days = ['日','月','火','水','木','金','土'];
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+
+/* ===== Clock ===== */
+function tick(){
+  const d=new Date(), hh=String(d.getHours()).padStart(2,'0'), mm=String(d.getMinutes()).padStart(2,'0');
+  $('sbTime').textContent = hh+':'+mm;
+  $('lockTime').textContent = hh+':'+mm;
+  $('wTime').textContent = hh+':'+mm;
+  const ds = (d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）';
+  $('lockDate').textContent = ds;
+  $('wDate').textContent = ds;
+}
+setInterval(tick, 1000); tick();
+
+/* ===== Battery (slow drain) ===== */
+setInterval(()=>{ if(state.battery>1){ state.battery--; renderBatt(); } }, 90000);
+function renderBatt(){
+  $('sbBattPct').textContent = state.battery+'%';
+  const f=$('sbBattFill'); f.style.width=state.battery+'%'; f.classList.toggle('low', state.battery<=20);
+}
+
+/* ===== Lock / unlock ===== */
+let locked=true;
+function unlock(openApp){
+  locked=false; $('lockLayer').classList.add('hidden'); $('homeLayer').classList.remove('hidden');
+  if(openApp) setTimeout(()=>launch(openApp), 60);
+}
+function lock(){
+  locked=true; closeCC(); closeApp(); $('homeLayer').classList.add('hidden'); $('lockLayer').classList.remove('hidden');
+}
+$('lockLayer').addEventListener('click', e=>{ if(e.target.closest('.sc')) return; unlock(); });
+let touchY=null;
+$('lockLayer').addEventListener('touchstart', e=>{ touchY=e.touches[0].clientY; }, {passive:true});
+$('lockLayer').addEventListener('touchend', e=>{ if(touchY!==null && touchY - e.changedTouches[0].clientY > 40) unlock(); touchY=null; }, {passive:true});
+$('powerBtn').addEventListener('click', ()=>{ locked ? unlock() : lock(); });
+$('lockFlash').addEventListener('click', e=>{ e.stopPropagation(); toggleFlash(); });
+$('lockCam').addEventListener('click', e=>{ e.stopPropagation(); unlock('camera'); });
+
+/* ===== Home apps ===== */
+const APPS = [
+  {id:'phone',  name:'電話',     icon:'📞', bg:'linear-gradient(145deg,#3ddc84,#12b76a)'},
+  {id:'msg',    name:'メッセージ', icon:'💬', bg:'linear-gradient(145deg,#5ea2ff,#2f7bff)', badge:2},
+  {id:'camera', name:'カメラ',   icon:'📷', bg:'linear-gradient(145deg,#e8eaf2,#b9bfce)'},
+  {id:'gallery',name:'ギャラリー', icon:'🌸', bg:'linear-gradient(145deg,#ffb3c8,#ff7ba9)'},
+  {id:'weather',name:'天気',     icon:'🌤️', bg:'linear-gradient(145deg,#57b6ff,#2f6fd0)'},
+  {id:'clock',  name:'時計',     icon:'🕐', bg:'linear-gradient(145deg,#3c4152,#191c26)'},
+  {id:'calc',   name:'電卓',     icon:'🧮', bg:'linear-gradient(145deg,#ffa53d,#ff7a1a)'},
+  {id:'memo',   name:'メモ',     icon:'📝', bg:'linear-gradient(145deg,#ffd94d,#f5b921)'},
+  {id:'music',  name:'音楽',     icon:'🎵', bg:'linear-gradient(145deg,#ff6a88,#e83e6b)'},
+  {id:'store',  name:'ストア',   icon:'🛍️', bg:'linear-gradient(145deg,#ff8a3d,#f9571d)'},
+  {id:'mi',     name:'Mi Home',  icon:'🏠', bg:'linear-gradient(145deg,#39d0d8,#12a5b4)'},
+  {id:'settings',name:'設定',    icon:'⚙️', bg:'linear-gradient(145deg,#c9cedb,#98a0b3)'},
+];
+function appEl(a, inDock){
+  const d=document.createElement('div'); d.className='app';
+  d.innerHTML = '<div class="aicon" style="background:'+a.bg+'">'+a.icon+(a.badge?'<span class="badge">'+a.badge+'</span>':'')+'</div><div class="aname">'+a.name+'</div>';
+  d.addEventListener('click', ()=>launch(a.id));
+  return d;
+}
+const grid=$('appGrid'); APPS.slice(0,12).forEach(a=>grid.appendChild(appEl(a)));
+const dock=$('dock'); ['phone','msg','camera','settings'].forEach(id=>dock.appendChild(appEl(APPS.find(a=>a.id===id), true)));
+$('homeWidget').addEventListener('click', ()=>launch('clock'));
+
+/* ===== Control center ===== */
+const TILES = [
+  {id:'wifi', icon:'📶', label:'Wi-Fi', cls:''},
+  {id:'bt', icon:'🔷', label:'Bluetooth', cls:''},
+  {id:'airplane', icon:'✈️', label:'機内モード', cls:'warm'},
+  {id:'flash', icon:'🔦', label:'ライト', cls:'warm'},
+  {id:'dnd', icon:'🌙', label:'おやすみ', cls:''},
+  {id:'rotate', icon:'🔄', label:'自動回転', cls:''},
+  {id:'shot', icon:'📸', label:'スクショ', cls:''},
+  {id:'rec', icon:'⏺️', label:'画面録画', cls:'warm'},
+];
+const ccGrid=$('ccGrid');
+TILES.forEach(t=>{
+  const el=document.createElement('div'); el.className='tile '+t.cls; el.id='tile_'+t.id;
+  el.innerHTML='<div class="ticon">'+t.icon+'</div><div>'+t.label+'</div>';
+  el.addEventListener('click', ()=>tileTap(t.id));
+  ccGrid.appendChild(el);
+});
+function renderTiles(){
+  TILES.forEach(t=>{ $('tile_'+t.id).classList.toggle('on', !!state[t.id]); });
+  $('sbAir').classList.toggle('hidden', !state.airplane);
+  $('sbNet').textContent = state.airplane ? '' : '5G';
+  $('sbWifi').style.opacity = (state.wifi && !state.airplane) ? 1 : .3;
+}
+function tileTap(id){
+  if(id==='shot'){ toast('📸 スクリーンショットを保存しました（気分）'); closeCC(); return; }
+  if(id==='rec'){ toast('⏺️ 画面録画はコンセプト版では未実装です'); return; }
+  if(id==='flash'){ toggleFlash(); renderTiles(); return; }
+  state[id]=!state[id];
+  if(id==='airplane' && state.airplane) toast('✈️ 機内モード ON：通信は止まった（ことになってる）');
+  renderTiles();
+}
+function toggleFlash(){
+  state.flash=!state.flash;
+  $('flashOverlay').style.display = state.flash ? 'block':'none';
+  if(state.flash) toast('🔦 ライト点灯');
+  renderTiles();
+}
+renderTiles();
+let ccOpen=false;
+function openCC(){ ccOpen=true; $('ccLayer').classList.add('open'); }
+function closeCC(){ ccOpen=false; $('ccLayer').classList.remove('open'); }
+$('statusbar').addEventListener('click', ()=>{ if(!locked) ccOpen?closeCC():openCC(); });
+$('ccClose').addEventListener('click', closeCC);
+$('brightRange').addEventListener('input', e=>{ $('wallpaper').style.filter='brightness('+(e.target.value/100)+')'; });
+$('volRange').addEventListener('input', e=>{ if(e.target.value==0) toast('🔇 音量ゼロ'); });
+
+/* ===== App window framework ===== */
+function launch(id){
+  state.currentApp=id;
+  const a=APPS.find(x=>x.id===id);
+  $('appTitle').textContent=a?a.name:id;
+  $('appLayer').classList.add('open');
+  BUILDERS[id] ? BUILDERS[id]() : ($('appBody').innerHTML='<div class="card"><div class="row">このアプリはコンセプト版です</div></div>');
+}
+function closeApp(){ $('appLayer').classList.remove('open'); state.currentApp=null; stopCamera(); }
+$('appBack').addEventListener('click', closeApp);
+$('homeBar').addEventListener('click', ()=>{ if(ccOpen){ closeCC(); return; } if(state.currentApp) closeApp(); });
+function sw(id, on, fn){
+  return '<div class="switch'+(on?' on':'')+'" data-sw="'+id+'" onclick="swTap(this,\''+id+'\')"></div>';
+}
+window.swTap=function(el,id){
+  el.classList.toggle('on'); const on=el.classList.contains('on');
+  if(id==='wifi'){ state.wifi=on; renderTiles(); }
+  if(id==='bt'){ state.bt=on; renderTiles(); }
+  if(id==='airplane'){ state.airplane=on; renderTiles(); }
+  if(id==='dnd'){ state.dnd=on; renderTiles(); }
+  if(id==='update'){ toast(on?'⬆️ 自動アップデート ON':'⬆️ 自動アップデート OFF'); }
+  if(id==='vibe'){ toast(on?'📳 バイブレーション ON':'📳 バイブレーション OFF'); }
+};
+</script>
+<script>
+let camStream=null;
+function stopCamera(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } }
+const PRESET_PHOTOS = [
+  {e:'🐶', g:'linear-gradient(150deg,#ffd9a0,#ff9d76)', label:'マロ'},
+  {e:'🌅', g:'linear-gradient(150deg,#ffb35c,#ff6a88)', label:'夕焼け'},
+  {e:'🍜', g:'linear-gradient(150deg,#ffe29a,#ffa53d)', label:'ラーメン'},
+  {e:'🏯', g:'linear-gradient(150deg,#a8e063,#56ab2f)', label:'おでかけ'},
+  {e:'🎮', g:'linear-gradient(150deg,#667eea,#764ba2)', label:'ゲーム'},
+  {e:'🌸', g:'linear-gradient(150deg,#fbc2eb,#f78fb3)', label:'さくら'},
+];
+const BUILDERS = {
+/* ---------- 設定 ---------- */
+settings(){
+  $('appBody').innerHTML = `
+  <div class="card"><div class="profile"><div class="avatar">🐶</div>
+    <div><div style="font-size:17px;font-weight:700;color:#14161c">あお</div><div style="font-size:13px;color:#8a8f9c">Xiaomi アカウント ・ 広島</div></div>
+    <span class="rval" style="margin-left:auto">›</span></div></div>
+  <div class="card">
+    <div class="row"><span class="ricon" style="background:#2f7bff">📶</span><div>Wi-Fi<div class="rsub">AosHome-5G</div></div>${sw('wifi', state.wifi)}</div>
+    <div class="row"><span class="ricon" style="background:#5ea2ff">🔷</span><div>Bluetooth</div>${sw('bt', state.bt)}</div>
+    <div class="row"><span class="ricon" style="background:#ff9f0a">✈️</span><div>機内モード</div>${sw('airplane', state.airplane)}</div>
+    <div class="row"><span class="ricon" style="background:#8e6bd8">🌙</span><div>おやすみモード</div>${sw('dnd', state.dnd)}</div>
+    <div class="row"><span class="ricon" style="background:#30c48d">📳</span><div>バイブレーション</div>${sw('vibe', true)}</div>
+  </div>
+  <div class="card">
+    <div class="row" onclick="deviceInfo()"><span class="ricon" style="background:#98a0b3">📱</span><div>デバイス情報<div class="rsub">HyperOS 4.0</div></div><span class="rval">›</span></div>
+    <div class="row"><span class="ricon" style="background:#ff6a88">💾</span><div style="flex:1">ストレージ<div class="rsub">128GB 中 81GB 使用</div><div class="storagebar"><i></i></div></div></div>
+    <div class="row"><span class="ricon" style="background:#ffa53d">🔋</span><div>バッテリー</div><span class="rval" id="setBatt">${state.battery}%</span></div>
+    <div class="row"><span class="ricon" style="background:#2f7bff">⬆️</span><div>自動アップデート</div>${sw('update', true)}</div>
+  </div>
+  <p style="text-align:center;color:#9aa0ae;font-size:12px;margin-top:6px">HyperOS 4 Simulator — ファンメイドのコンセプトです</p>`;
+},
+/* ---------- カメラ ---------- */
+camera(){
+  stopCamera();
+  $('appBody').innerHTML = `
+  <div class="camwrap"><video id="camVideo" autoplay playsinline muted></video>
+    <div class="camfallback" id="camFallback"><div style="font-size:44px">📷</div><div>カメラを起動中…<br><span style="font-size:12.5px;opacity:.8">許可が出ない場合はファインダー（イメージ）で遊べます</span></div></div>
+  </div>
+  <div class="shutterrow"><span style="font-size:22px">🖼️</span><button class="shutter" id="shutterBtn"></button><span style="font-size:22px">🔄</span></div>
+  <p style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:10px">シャッターで撮影 → ギャラリーに保存されます</p>`;
+  const v=$('camVideo');
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false})
+      .then(s=>{ camStream=s; v.srcObject=s; $('camFallback').style.display='none'; })
+      .catch(()=>{});
+  }
+  $('shutterBtn').addEventListener('click', ()=>{
+    let url=null;
+    if(camStream && v.videoWidth){ const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0); url=c.toDataURL('image/jpeg',0.7); }
+    state.photos.unshift(url ? {img:url, label:'撮影した写真'} : {e:'📸', g:'linear-gradient(150deg,#667eea,#764ba2)', label:'撮影した写真'});
+    toast('📸 ギャラリーに保存しました');
+  });
+},
+/* ---------- ギャラリー ---------- */
+gallery(){
+  const all=[...state.photos, ...PRESET_PHOTOS];
+  $('appBody').innerHTML = '<div class="gal-grid">'+all.map(p=>
+    p.img ? '<div class="ph"><img src="'+p.img+'" alt=""></div>'
+          : '<div class="ph" style="background:'+p.g+'" title="'+p.label+'">'+p.e+'</div>'
+  ).join('')+'</div><p style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:12px">ぜんぶで '+all.length+' 件 ・ 🐶はマロ</p>';
+},
+/* ---------- 時計 ---------- */
+clock(){
+  $('appBody').innerHTML = `
+  <div class="card"><div class="clockface"><div class="ctime" id="bigClock">--:--:--</div><div class="cdate" id="bigDate"></div></div></div>
+  <div class="card"><div style="padding:14px 16px 4px;font-weight:700;color:#14161c">⏱️ ストップウォッチ</div>
+    <div class="sw-disp" id="swDisp">00:00.0</div>
+    <div style="padding:0 16px 16px"><div class="btnrow"><button id="swStart" class="primary">スタート</button><button id="swReset">リセット</button></div></div></div>
+  <div class="card">${[['🗼','東京','+0'],['🌏','シンガポール','-1'],['🗽','ニューヨーク','-14'],['🎡','ロンドン','-9']].map(w=>'<div class="row"><span style="font-size:20px">'+w[0]+'</span><div>'+w[1]+'</div><span class="rval worldclock" data-off="'+w[2]+'">--:--</span></div>').join('')}</div>`;
+  const upd=()=>{ const d=new Date();
+    $('bigClock').textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+    $('bigDate').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）';
+    document.querySelectorAll('.worldclock').forEach(el=>{ const t=new Date(d.getTime()+parseInt(el.dataset.off)*3600000); el.textContent=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'); });
+  };
+  upd(); const iv=setInterval(()=>{ if(state.currentApp!=='clock'){ clearInterval(iv); return; } upd(); },500);
+  let swT=0, swRun=false, swIv=null;
+  $('swStart').addEventListener('click', e=>{
+    swRun=!swRun; e.target.textContent=swRun?'ストップ':'スタート';
+    if(swRun){ const st=Date.now()-swT; swIv=setInterval(()=>{ swT=Date.now()-st; const m=Math.floor(swT/60000), s=Math.floor(swT/1000)%60, t=Math.floor(swT/100)%10; $('swDisp').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+t; },47); }
+    else clearInterval(swIv);
+  });
+  $('swReset').addEventListener('click', ()=>{ clearInterval(swIv); swRun=false; swT=0; $('swDisp').textContent='00:00.0'; $('swStart').textContent='スタート'; });
+},
+/* ---------- 電卓 ---------- */
+calc(){
+  $('appBody').innerHTML = '<div class="calc-disp" id="calcDisp">0</div><div class="calc-grid">'+
+    ['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','='].map(k=>{
+      const cls = ['÷','×','−','+','='].includes(k)?'op':(['C','±','%','⌫'].includes(k)?'fn':'');
+      return '<button class="'+cls+'" onclick="calcKey(\''+k+'\')">'+k+'</button>';
+    }).join('')+'</div>';
+  window._calc={cur:'0', acc:null, op:null, fresh:true};
+},
+/* ---------- メモ ---------- */
+memo(){
+  const saved=localStorage.getItem('hyperos4_memo')||'';
+  $('appBody').innerHTML = '<textarea class="memo" id="memoArea" placeholder="ここにメモ…（自動保存）">'+saved.replace(/</g,'&lt;')+'</textarea><p style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:10px">入力すると自動で保存されます</p>';
+  $('memoArea').addEventListener('input', e=>localStorage.setItem('hyperos4_memo', e.target.value));
+},
+/* ---------- 電話 ---------- */
+phone(){
+  $('appBody').innerHTML = '<div id="dialWrap"><div class="dial-disp" id="dialDisp"></div><div class="dial-grid">'+
+    ['1','2','3','4','5','6','7','8','9','*','0','⌫'].map(k=>'<button onclick="dialKey(\''+k+'\')">'+k+'</button>').join('')+
+    '</div><button class="callbtn" onclick="startCall()">📞</button></div><div id="callWrap"></div>';
+  window._dial='';
+},
+/* ---------- メッセージ ---------- */
+msg(){
+  $('appBody').innerHTML = '<div class="chatbox" id="chatBox">'+
+    '<div class="msg them">HyperOS 4もう触った？</div><div class="msg them">ホーム画面の動き、ぬるぬるらしいよ</div></div>'+
+    '<div class="chatinput"><input id="chatIn" placeholder="メッセージを入力" autocomplete="off"><button id="chatSend">送信</button></div>';
+  const send=()=>{ const v=$('chatIn').value.trim(); if(!v) return;
+    $('chatBox').insertAdjacentHTML('beforeend','<div class="msg me"></div>');
+    $('chatBox').lastChild.textContent=v; $('chatIn').value='';
+    const replies=['まじで？','それな','わかる','今度見せて','草','了解！','HyperOS 4の話？','あとで電話するわ'];
+    setTimeout(()=>{ if(state.currentApp!=='msg') return; $('chatBox').insertAdjacentHTML('beforeend','<div class="msg them">'+replies[Math.floor(Math.random()*replies.length)]+'</div>'); $('appBody').scrollTop=1e6; }, 900);
+    $('appBody').scrollTop=1e6;
+  };
+  $('chatSend').addEventListener('click', send);
+  $('chatIn').addEventListener('keydown', e=>{ if(e.key==='Enter') send(); });
+},
+/* ---------- 天気 ---------- */
+weather(){
+  const rows=[['今日','☀️','14°','6°'],['明日','🌤️','13°','5°'],['土曜日','🌤️','12°','4°'],['日曜日','☁️','11°','4°'],['月曜日','🌧️','10°','3°'],['火曜日','☀️','13°','5°']];
+  $('appBody').innerHTML = '<div class="whero"><div style="font-size:15px;opacity:.9">📍 広島市</div><div class="wt">14°</div><div>晴れ ・ 最高14° / 最低6°</div><div style="font-size:13px;opacity:.85;margin-top:6px">土曜は入試対策講座。晴れそうでよかった</div></div>'+
+    '<div class="card" style="padding:6px 16px">'+rows.map(r=>'<div class="wrow"><span>'+r[0]+'</span><span>'+r[1]+'</span><span><b>'+r[2]+'</b> <span style="color:#9aa0ae">'+r[3]+'</span></span></div>').join('')+'</div>'+
+    '<p style="text-align:center;color:#9aa0ae;font-size:12px">※ シミュレーター内のダミー天気です</p>';
+},
+/* ---------- 音楽 ---------- */
+music(){
+  $('appBody').innerHTML = '<div class="disc" id="disc"><i>🎧</i></div>'+
+    '<div style="text-align:center"><div style="font-size:18px;font-weight:700;color:#14161c">夜に駆ける（気分）</div><div style="color:#8a8f9c;font-size:13.5px;margin-top:3px">あおのプレイリスト ・ HyperOS Sound</div></div>'+
+    '<div class="prog"><i id="progFill"></i></div><div style="display:flex;justify-content:space-between;font-size:12px;color:#9aa0ae;padding:0 6px"><span id="progCur">0:00</span><span>3:42</span></div>'+
+    '<div class="mctrl"><span>⏮️</span><button class="play" id="playBtn">▶️</button><span>⏭️</span></div>'+
+    '<p style="text-align:center;color:#9aa0ae;font-size:12px;margin-top:14px">※ 音は出ません。脳内再生でお楽しみください</p>';
+  $('playBtn').addEventListener('click', ()=>{
+    state.playing=!state.playing;
+    $('playBtn').textContent=state.playing?'⏸️':'▶️';
+    $('disc').classList.toggle('playing', state.playing);
+  });
+  const iv=setInterval(()=>{ if(state.currentApp!=='music'){ clearInterval(iv); return; }
+    if(state.playing){ state.prog=(state.prog+0.45)%100; $('progFill').style.width=state.prog+'%';
+      const sec=Math.floor(state.prog/100*222); $('progCur').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); } },200);
+},
+/* ---------- ストア ---------- */
+store(){
+  const items=[['🎧','Redmi Buds 8 Lite','¥2,780','セール中 12/7まで'],['🔊','Xiaomi サウンドアウトドア','¥4,580','セール中'],['⌨️','3COINS キーボード','¥599','あお購入済み'],['📱','Xiaomi Pad 6','中古 ¥28,000','あお購入済み']];
+  $('appBody').innerHTML = items.map(i=>'<div class="card"><div class="row"><span style="font-size:30px">'+i[0]+'</span><div><div style="font-weight:600">'+i[1]+'</div><div class="rsub">'+i[3]+'</div></div><span class="rval" style="color:#f9571d;font-weight:700">'+i[2]+'</span></div></div>').join('')+
+    '<p style="text-align:center;color:#9aa0ae;font-size:12px">※ これはダミーのストアです。買えません（買えたら困る）</p>';
+},
+/* ---------- Mi Home ---------- */
+mi(){
+  $('appBody').innerHTML = '<div class="card">'+
+    '<div class="row"><span class="ricon" style="background:#39d0d8">📺</span><div>Fire TV Stick 4K Plus<div class="rsub">リビング ・ 接続中</div></div><span class="rval" style="color:#30c48d">ON</span></div>'+
+    '<div class="row"><span class="ricon" style="background:#ffa53d">🔊</span><div>Echo Dot（第3世代）×2<div class="rsub">ステレオペア ・ 音楽用</div></div><span class="rval" style="color:#30c48d">ON</span></div>'+
+    '<div class="row"><span class="ricon" style="background:#5ea2ff">🎵</span><div>Xiaomi ポケットスピーカー<div class="rsub">起動音が大きい</div></div><span class="rval">待機中</span></div>'+
+    '<div class="row"><span class="ricon" style="background:#ff6a88">🐶</span><div>マロ<div class="rsub">寝室 ・ すやすや</div></div><span class="rval">💤</span></div></div>'+
+    '<p style="text-align:center;color:#9aa0ae;font-size:12px">あおの家のデバイス一覧（ネタ）</p>';
+}
+};
+window.deviceInfo=function(){
+  $('appTitle').textContent='デバイス情報';
+  $('appBody').innerHTML = '<div style="text-align:center;padding:20px 0 6px"><div style="font-size:52px">📱</div><div style="font-size:22px;font-weight:800;color:#14161c;margin-top:6px">HyperOS 4.0</div><div style="color:#8a8f9c;font-size:13.5px">OS4.0.1.0.AOCNXXM（コンセプト）</div></div>'+
+  '<div class="card">'+
+  '<div class="row"><div>デバイス名</div><span class="rval">あおのスマホ</span></div>'+
+  '<div class="row"><div>モデル</div><span class="rval">POCO X7 Pro（の夢）</span></div>'+
+  '<div class="row"><div>Android バージョン</div><span class="rval">17</span></div>'+
+  '<div class="row"><div>RAM</div><span class="rval">12GB + 仮想メモリ</span></div>'+
+  '<div class="row"><div>ストレージ</div><span class="rval">81GB / 128GB</span></div>'+
+  '<div class="row"><div>バッテリー</div><span class="rval">'+state.battery+'%</span></div></div>'+
+  '<button class="bigbtn" onclick="toast(\'✅ すでに最新のHyperOS 4です（妄想）\')">アップデートを確認</button>';
+};
+/* ---------- calc & dialer helpers ---------- */
+window.calcKey=function(k){
+  const c=window._calc, d=$('calcDisp'); if(!d) return;
+  if(k==='C'){ c.cur='0'; c.acc=null; c.op=null; c.fresh=true; }
+  else if(k==='⌫'){ c.cur=c.cur.length>1?c.cur.slice(0,-1):'0'; }
+  else if(k==='±'){ c.cur=c.cur.startsWith('-')?c.cur.slice(1):'-'+c.cur; }
+  else if(['+','−','×','÷','%'].includes(k)){
+    if(c.acc!==null && c.op && !c.fresh){ c.cur=String(calcDo(c.acc, parseFloat(c.cur), c.op)); }
+    c.acc=parseFloat(c.cur); c.op=k; c.fresh=true;
+  }
+  else if(k==='='){ if(c.acc!==null && c.op){ c.cur=String(calcDo(c.acc, parseFloat(c.cur), c.op)); c.acc=null; c.op=null; c.fresh=true; } }
+  else { if(c.fresh || c.cur==='0'){ c.cur=k==='.'?'0.':k; c.fresh=false; } else if(c.cur.replace('-','').replace('.','').length<12){ c.cur+=k; } }
+  let out=c.cur; if(out.length>13) out=parseFloat(out).toPrecision(10);
+  d.textContent=out;
+};
+function calcDo(a,b,op){ switch(op){ case '+': return a+b; case '−': return a-b; case '×': return a*b; case '÷': return b===0?'エラー':Math.round(a/b*1e10)/1e10; case '%': return a%b; } return b; }
+window.dialKey=function(k){
+  if(k==='⌫') window._dial=window._dial.slice(0,-1); else if(window._dial.length<15) window._dial+=k;
+  $('dialDisp').textContent=window._dial;
+};
+window.startCall=function(){
+  const num=window._dial||'（番号なし）';
+  $('dialWrap').classList.add('hidden');
+  $('callWrap').innerHTML='<div class="calling"><div class="cav">🐶</div><div style="font-size:20px;font-weight:700;color:#14161c">'+num+'</div><div style="color:#8a8f9c;margin-top:4px" id="callTimer">発信中…</div><button class="callbtn" style="background:#ff5a4e;margin-top:34px" onclick="endCall()">📵</button></div>';
+  let s=0; window._callIv=setInterval(()=>{ s++; const el=$('callTimer'); if(el) el.textContent='通話中 '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')+'（マロが出ました）'; },1000);
+};
+window.endCall=function(){ clearInterval(window._callIv); BUILDERS.phone(); toast('通話を終了しました'); };
+</script>
+</body>
+</html>
