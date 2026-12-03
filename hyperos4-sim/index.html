@@ -3,190 +3,174 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>HyperOS 4 シミュレーター</title>
+<title>HyperOS 4 体験シミュレーター</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
   html,body { height:100%; }
   body {
-    font-family: "MiSans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    font-family:"MiSans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
     background:#0b0e1a radial-gradient(1200px 800px at 70% -10%, #23306b 0%, transparent 60%), radial-gradient(900px 700px at 10% 110%, #3b1d5e 0%, transparent 55%);
     display:flex; align-items:center; justify-content:center; min-height:100dvh; overflow:hidden;
   }
-  /* ===== Phone frame ===== */
-  .phone {
-    position:relative; width:min(400px, 100vw); height:min(844px, 100dvh);
-    background:#000; border-radius:min(48px, 6vw); overflow:hidden;
-    box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 0 3px #2a2f3a, 0 0 0 6px #0c0e12;
-  }
+  .phone { position:relative; width:min(400px,100vw); height:min(844px,100dvh); background:#000; border-radius:min(48px,6vw); overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 0 3px #2a2f3a, 0 0 0 6px #0c0e12; }
   @media (max-width:480px){ .phone{ border-radius:0; box-shadow:none; } }
   .screen { position:absolute; inset:0; overflow:hidden; background:#10131f; }
-  .wallpaper {
-    position:absolute; inset:0;
-    background:
-      radial-gradient(600px 400px at 85% 8%, rgba(255,140,90,.55), transparent 60%),
-      radial-gradient(700px 500px at 10% 30%, rgba(64,120,255,.6), transparent 60%),
-      radial-gradient(800px 600px at 50% 100%, rgba(150,60,220,.55), transparent 60%),
-      linear-gradient(160deg, #1a2350 0%, #0d1030 55%, #160a2e 100%);
-    transition:filter .25s;
-  }
-  /* punch-hole camera */
-  .holecam { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:14px; height:14px; border-radius:50%; background:#05070c; box-shadow:inset 0 0 3px 2px #1b2740; z-index:200; }
+  .wallpaper { position:absolute; inset:0; transition:filter .25s, background .4s;
+    background: radial-gradient(600px 400px at 85% 8%, rgba(255,140,90,.55), transparent 60%), radial-gradient(700px 500px at 10% 30%, rgba(64,120,255,.6), transparent 60%), radial-gradient(800px 600px at 50% 100%, rgba(150,60,220,.55), transparent 60%), linear-gradient(160deg,#1a2350 0%,#0d1030 55%,#160a2e 100%); }
+  .wallpaper.wp2 { background: radial-gradient(600px 420px at 80% 10%, rgba(90,255,190,.5), transparent 60%), radial-gradient(700px 520px at 15% 85%, rgba(40,160,255,.6), transparent 60%), linear-gradient(160deg,#06303a,#081a33 60%,#0a1030); }
+  .wallpaper.wp3 { background: radial-gradient(640px 420px at 75% 15%, rgba(255,190,90,.65), transparent 60%), radial-gradient(700px 520px at 20% 90%, rgba(255,90,120,.5), transparent 60%), linear-gradient(160deg,#3a1030,#1c0b2e 60%,#12081f); }
+  .wallpaper.wp4 { background: radial-gradient(600px 420px at 80% 12%, rgba(200,200,220,.35), transparent 60%), radial-gradient(760px 560px at 15% 85%, rgba(90,110,160,.55), transparent 60%), linear-gradient(160deg,#232833,#12151d 60%,#0a0c12); }
+  /* ===== Soft Light Glass ===== */
+  .glass { background:linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.10) 45%, rgba(255,255,255,.16)); backdrop-filter:blur(22px) saturate(1.5); -webkit-backdrop-filter:blur(22px) saturate(1.5); border:1px solid rgba(255,255,255,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -8px 18px rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.28); }
+  .glass-dark { background:linear-gradient(135deg, rgba(30,34,52,.55), rgba(16,18,30,.42)); backdrop-filter:blur(22px) saturate(1.4); -webkit-backdrop-filter:blur(22px) saturate(1.4); border:1px solid rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 30px rgba(0,0,0,.3); }
   /* ===== Status bar ===== */
-  .statusbar {
-    position:absolute; top:0; left:0; right:0; height:38px; z-index:150;
-    display:flex; align-items:center; justify-content:space-between; padding:4px 22px 0;
-    color:#fff; font-size:13.5px; font-weight:600; letter-spacing:.02em;
-    text-shadow:0 1px 4px rgba(0,0,0,.35); cursor:pointer;
-  }
+  .statusbar { position:absolute; top:0; left:0; right:0; height:40px; z-index:150; display:flex; align-items:center; justify-content:space-between; padding:6px 24px 0; color:#fff; font-size:13.5px; font-weight:600; text-shadow:0 1px 4px rgba(0,0,0,.35); }
   .statusbar .sicons { display:flex; align-items:center; gap:6px; font-size:12px; }
   .batt { display:inline-flex; align-items:center; gap:3px; }
   .battbox { width:24px; height:12px; border:1.5px solid rgba(255,255,255,.85); border-radius:4px; position:relative; padding:1.5px; }
   .battbox::after { content:""; position:absolute; right:-5px; top:3px; width:3px; height:5px; background:rgba(255,255,255,.85); border-radius:0 2px 2px 0; }
-  .battfill { height:100%; background:#fff; border-radius:1.5px; transition:width .5s; }
-  .battfill.low { background:#ff5a4e; }
-  /* ===== Layers ===== */
+  .battfill { height:100%; background:#fff; border-radius:1.5px; }
+  /* ===== HyperIsland ===== */
+  .island { position:absolute; top:9px; left:50%; transform:translateX(-50%); z-index:165; min-width:118px; max-width:92%; background:#05060a; color:#fff; border-radius:22px; padding:7px 14px; display:flex; align-items:center; gap:9px; cursor:pointer; transition:all .45s cubic-bezier(.34,1.3,.4,1); box-shadow:0 6px 22px rgba(0,0,0,.5); font-size:13px; white-space:nowrap; overflow:hidden; }
+  .island .idot { width:9px; height:9px; border-radius:50%; background:#30c48d; flex:none; animation:pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(48,196,141,.5);} 50%{ box-shadow:0 0 0 5px rgba(48,196,141,0);} }
+  .island.expanded { border-radius:26px; padding:14px 16px; }
+  .island .iexpand { display:none; }
+  .island.expanded .iexpand { display:block; }
+  .island.expanded .icompact { display:none; }
+  .island .ibtns { display:flex; gap:8px; margin-top:10px; }
+  .island .ibtns button { flex:1; padding:8px 4px; border:none; border-radius:12px; background:rgba(255,255,255,.14); color:#fff; font-size:12.5px; cursor:pointer; }
+  .island .ibtns button:active { background:rgba(255,255,255,.3); }
+  .island .eq { display:none; align-items:flex-end; gap:2.5px; height:14px; }
+  .island.playing .eq { display:flex; }
+  .island .eq i { width:3.5px; background:#30c48d; border-radius:2px; animation:eq .7s ease-in-out infinite; }
+  .island .eq i:nth-child(2){ animation-delay:.15s; } .island .eq i:nth-child(3){ animation-delay:.3s; } .island .eq i:nth-child(4){ animation-delay:.45s; }
+  @keyframes eq { 0%,100%{ height:5px;} 50%{ height:14px;} }
   .layer { position:absolute; inset:0; display:flex; flex-direction:column; }
   .hidden { display:none !important; }
   /* ===== Lock screen ===== */
-  #lockLayer { z-index:120; align-items:center; padding-top:96px; color:#fff; }
-  #lockLayer .locktime { font-size:84px; font-weight:200; letter-spacing:-.01em; line-height:1; text-shadow:0 4px 30px rgba(0,0,0,.35); font-variant-numeric:tabular-nums; }
-  #lockLayer .lockdate { margin-top:8px; font-size:16px; opacity:.92; }
-  .locknotifs { margin-top:34px; width:86%; display:flex; flex-direction:column; gap:10px; }
-  .notif { background:rgba(28,30,44,.55); backdrop-filter:blur(18px); border-radius:20px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; box-shadow:0 6px 24px rgba(0,0,0,.25); }
-  .notif .nicon { width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none; }
-  .notif .ntitle { font-size:13px; font-weight:700; }
-  .notif .nbody { font-size:13px; opacity:.85; margin-top:1px; }
-  .notif .ntime { margin-left:auto; font-size:11px; opacity:.6; flex:none; }
-  .unlockhint { position:absolute; bottom:44px; left:0; right:0; text-align:center; font-size:13px; opacity:.85; animation:bob 1.8s ease-in-out infinite; }
+  #lockLayer { z-index:120; align-items:center; padding-top:104px; color:#fff; }
+  .lockclock { text-align:center; text-shadow:0 4px 30px rgba(0,0,0,.35); line-height:1.02; font-variant-numeric:tabular-nums; transition:all .3s; }
+  .lockclock.szS { font-size:56px; } .lockclock.szM { font-size:84px; } .lockclock.szL { font-size:112px; }
+  .lockclock.f1 { font-weight:200; } .lockclock.f2 { font-weight:800; letter-spacing:-.02em; } .lockclock.f3 { font-weight:300; font-family:Georgia,"Times New Roman",serif; }
+  .lockdate { margin-top:8px; font-size:16px; opacity:.92; text-align:center; }
+  /* stacked notifications */
+  .nstack { margin-top:36px; width:86%; position:relative; cursor:pointer; }
+  .nstack .ncard { border-radius:22px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; }
+  .nstack .behind1, .nstack .behind2 { position:absolute; left:10px; right:10px; height:100%; border-radius:22px; }
+  .nstack .behind1 { top:7px; transform:scale(.97); opacity:.55; z-index:0; }
+  .nstack .behind2 { top:14px; transform:scale(.94); opacity:.3; z-index:0; }
+  .nstack .front { position:relative; z-index:2; }
+  .nicon { width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none; }
+  .ntitle { font-size:13px; font-weight:700; color:#fff; }
+  .nbody { font-size:13px; color:rgba(255,255,255,.85); margin-top:1px; }
+  .ntime { margin-left:auto; font-size:11px; color:rgba(255,255,255,.6); flex:none; }
+  .nstacklist { margin-top:12px; width:86%; display:none; flex-direction:column; gap:9px; }
+  .nstacklist.open { display:flex; }
+  .nstacklist .ncard { border-radius:20px; padding:11px 13px; display:flex; gap:10px; align-items:flex-start; }
+  .stackhint { text-align:center; font-size:12px; color:rgba(255,255,255,.75); margin-top:9px; }
+  .lockbtns { position:absolute; bottom:96px; left:0; right:0; display:flex; justify-content:center; gap:12px; }
+  .lockbtns button { padding:10px 20px; border-radius:20px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.14); backdrop-filter:blur(14px); color:#fff; font-size:13.5px; cursor:pointer; }
+  .unlockhint { position:absolute; bottom:46px; left:0; right:0; text-align:center; font-size:13px; opacity:.85; animation:bob 1.8s ease-in-out infinite; }
   @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-6px);} }
-  .lockshortcuts { position:absolute; bottom:70px; left:0; right:0; display:flex; justify-content:space-between; padding:0 42px; }
-  .lockshortcuts .sc { width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.16); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; }
-  /* ===== Home screen ===== */
-  #homeLayer { z-index:100; padding:52px 18px 0; }
-  .widget {
-    background:rgba(255,255,255,.14); backdrop-filter:blur(16px); border-radius:26px;
-    padding:16px 18px; color:#fff; display:flex; justify-content:space-between; align-items:center;
-    box-shadow:0 8px 28px rgba(0,0,0,.22); margin:2px 4px 20px; cursor:pointer;
-  }
-  .widget .wtime { font-size:40px; font-weight:300; font-variant-numeric:tabular-nums; line-height:1; }
-  .widget .wdate { font-size:13px; opacity:.85; margin-top:5px; }
-  .widget .wweather { text-align:right; }
-  .widget .wtemp { font-size:30px; font-weight:300; }
-  .widget .wcond { font-size:12.5px; opacity:.85; }
-  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:20px 8px; padding:0 4px; }
+  /* lock editor */
+  #editorPanel { position:absolute; left:12px; right:12px; bottom:86px; z-index:140; border-radius:26px; padding:16px; color:#fff; display:none; }
+  #editorPanel.open { display:block; }
+  #editorPanel h3 { font-size:14px; margin-bottom:10px; opacity:.9; }
+  .edrow { margin-bottom:13px; }
+  .edrow .edlabel { font-size:12px; opacity:.75; margin-bottom:6px; }
+  .edopts { display:flex; gap:8px; }
+  .edopts button { flex:1; padding:9px 4px; border-radius:12px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.1); color:#fff; font-size:13px; cursor:pointer; }
+  .edopts button.sel { background:#2f7bff; border-color:#2f7bff; }
+  .wpdots { display:flex; gap:10px; }
+  .wpdot { width:40px; height:40px; border-radius:12px; cursor:pointer; border:2px solid transparent; }
+  .wpdot.sel { border-color:#fff; }
+  /* ===== Home ===== */
+  #homeLayer { z-index:100; padding:56px 18px 0; }
+  .wstack { position:relative; margin:2px 4px 18px; height:118px; }
+  .wcard { position:absolute; inset:0; border-radius:26px; padding:15px 18px; color:#fff; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:all .35s cubic-bezier(.32,.9,.35,1); }
+  .wcard.off { transform:translateY(14px) scale(.95); opacity:0; pointer-events:none; }
+  .wcard .wbig { font-size:36px; font-weight:300; font-variant-numeric:tabular-nums; line-height:1.05; }
+  .wcard .wsub { font-size:12.5px; opacity:.85; margin-top:4px; }
+  .wcard .wright { text-align:right; font-size:30px; }
+  .wdots { position:absolute; right:14px; bottom:10px; display:flex; gap:5px; z-index:5; }
+  .wdots span { width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,.4); }
+  .wdots span.on { background:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:19px 8px; padding:0 4px; }
   .app { display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer; }
-  .app:active .aicon { transform:scale(.88); }
-  .aicon { width:58px; height:58px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:29px; box-shadow:0 5px 14px rgba(0,0,0,.28); transition:transform .12s; position:relative; }
+  .app:active .aicon { transform:scale(.87); }
+  .aicon { width:58px; height:58px; border-radius:17px; display:flex; align-items:center; justify-content:center; font-size:29px; transition:transform .12s; position:relative; border:1px solid rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 16px rgba(0,0,0,.28); }
   .app .aname { font-size:11.5px; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.5); }
-  .badge { position:absolute; top:-5px; right:-5px; background:#ff3b30; color:#fff; font-size:10.5px; font-weight:700; min-width:19px; height:19px; border-radius:10px; display:flex; align-items:center; justify-content:center; padding:0 5px; box-shadow:0 2px 6px rgba(0,0,0,.35); }
-  .dock {
-    position:absolute; left:14px; right:14px; bottom:26px;
-    background:rgba(255,255,255,.16); backdrop-filter:blur(20px); border-radius:28px;
-    display:flex; justify-content:space-around; padding:10px 6px;
-  }
+  .badge { position:absolute; top:-5px; right:-5px; background:#ff3b30; color:#fff; font-size:10.5px; font-weight:700; min-width:19px; height:19px; border-radius:10px; display:flex; align-items:center; justify-content:center; padding:0 5px; }
+  .folderpop { position:absolute; left:16px; right:16px; top:300px; z-index:145; border-radius:28px; padding:18px; display:none; }
+  .folderpop.open { display:block; }
+  .folderpop h3 { color:#fff; font-size:15px; margin-bottom:12px; }
+  .dock { position:absolute; left:14px; right:14px; bottom:26px; border-radius:28px; display:flex; justify-content:space-around; padding:10px 6px; }
   .dock .app .aname { display:none; }
-  .dock .aicon { width:56px; height:56px; }
   .homebar { position:absolute; bottom:7px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:3px; background:rgba(255,255,255,.92); z-index:160; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.3); }
-  .pagedots { position:absolute; bottom:112px; left:0; right:0; display:flex; justify-content:center; gap:6px; }
-  .pagedots span { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.45); }
-  .pagedots span.on { background:#fff; }
-  /* ===== Control center ===== */
-  #ccLayer { z-index:170; background:rgba(16,18,30,.45); backdrop-filter:blur(28px); padding:56px 20px 20px; transform:translateY(-102%); transition:transform .38s cubic-bezier(.32,.9,.35,1); }
+  /* ===== Control center (glass) ===== */
+  #ccLayer { z-index:170; padding:60px 20px 20px; transform:translateY(-103%); transition:transform .4s cubic-bezier(.32,.9,.35,1); background:rgba(14,16,28,.28); backdrop-filter:blur(30px) saturate(1.6); -webkit-backdrop-filter:blur(30px) saturate(1.6); }
   #ccLayer.open { transform:translateY(0); }
   .ccgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-  .tile { background:rgba(255,255,255,.13); border-radius:22px; aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#fff; font-size:11px; cursor:pointer; transition:background .2s; }
+  .tile { border-radius:23px; aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#fff; font-size:11px; cursor:pointer; transition:all .2s; }
   .tile .ticon { font-size:23px; }
-  .tile.on { background:#2f7bff; }
-  .tile.warm.on { background:#ff9f0a; }
-  .ccwide { margin-top:12px; background:rgba(255,255,255,.13); border-radius:22px; padding:14px 16px; color:#fff; }
-  .ccwide label { font-size:12.5px; opacity:.85; display:block; margin-bottom:8px; }
-  input[type=range] { width:100%; accent-color:#2f7bff; height:26px; }
-  .ccclose { margin-top:16px; text-align:center; color:rgba(255,255,255,.75); font-size:13px; cursor:pointer; }
+  .tile.on { background:linear-gradient(135deg, rgba(80,150,255,.75), rgba(47,123,255,.55)); border-color:rgba(160,200,255,.6); }
+  .ccwide { margin-top:12px; border-radius:22px; padding:14px 16px; color:#fff; }
+  .ccwide label { font-size:12.5px; opacity:.9; display:block; margin-bottom:6px; }
+  input[type=range] { width:100%; accent-color:#5ea2ff; height:26px; }
+  .ccclose { margin-top:16px; text-align:center; color:rgba(255,255,255,.8); font-size:13px; cursor:pointer; }
   /* ===== App window ===== */
-  #appLayer { z-index:130; background:#f2f3f7; transform:translateY(3%) scale(.97); opacity:0; pointer-events:none; transition:all .28s cubic-bezier(.32,.9,.35,1); }
+  #appLayer { z-index:130; background:rgba(242,243,247,.92); backdrop-filter:blur(24px); transform:translateY(3%) scale(.97); opacity:0; pointer-events:none; transition:all .28s cubic-bezier(.32,.9,.35,1); }
   #appLayer.open { transform:none; opacity:1; pointer-events:auto; }
-  .apphead { padding:48px 20px 10px; display:flex; align-items:center; gap:10px; background:inherit; }
-  .apphead .back { font-size:22px; color:#2f7bff; cursor:pointer; padding:2px 6px; margin-left:-6px; }
+  .apphead { padding:52px 20px 10px; display:flex; align-items:center; gap:10px; }
+  .apphead .back { font-size:24px; color:#2f7bff; cursor:pointer; padding:2px 8px; margin-left:-8px; }
   .apphead h2 { font-size:21px; font-weight:700; color:#14161c; }
   .appbody { flex:1; overflow-y:auto; padding:6px 16px 34px; }
-  /* settings */
-  .card { background:#fff; border-radius:18px; overflow:hidden; margin-bottom:14px; }
+  .card { background:#fff; border-radius:18px; overflow:hidden; margin-bottom:14px; box-shadow:0 2px 10px rgba(20,22,40,.05); }
   .row { display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid #eef0f4; font-size:15px; color:#1c1e24; }
   .row:last-child { border-bottom:none; }
   .row .ricon { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; }
   .row .rsub { font-size:12px; color:#8a8f9c; margin-top:1px; }
-  .row .rval { margin-left:auto; color:#9aa0ae; font-size:14px; }
+  .row .rval { margin-left:auto; color:#9aa0ae; font-size:14px; text-align:right; }
   .switch { margin-left:auto; width:48px; height:28px; border-radius:14px; background:#d8dbe2; position:relative; cursor:pointer; transition:background .2s; flex:none; }
   .switch::after { content:""; position:absolute; top:2.5px; left:3px; width:23px; height:23px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); transition:left .2s; }
-  .switch.on { background:#2f7bff; }
-  .switch.on::after { left:22px; }
-  .profile { display:flex; align-items:center; gap:14px; padding:18px 16px; }
-  .avatar { width:56px; height:56px; border-radius:50%; background:linear-gradient(135deg,#ffb35c,#ff6a88); display:flex; align-items:center; justify-content:center; font-size:28px; }
-  .storagebar { height:8px; background:#e8eaef; border-radius:4px; overflow:hidden; margin-top:8px; }
-  .storagebar i { display:block; height:100%; width:63%; background:linear-gradient(90deg,#2f7bff,#7ab5ff); }
-  /* generic buttons */
-  .bigbtn { display:block; width:100%; padding:14px; border:none; border-radius:14px; background:#2f7bff; color:#fff; font-size:16px; font-weight:600; cursor:pointer; }
+  .switch.on { background:#2f7bff; } .switch.on::after { left:22px; }
+  .bigbtn { display:block; width:100%; padding:14px; border:none; border-radius:14px; background:#2f7bff; color:#fff; font-size:16px; font-weight:600; cursor:pointer; margin-bottom:10px; }
   .bigbtn:active { opacity:.8; }
-  /* calculator */
-  .calc-disp { background:#14161c; color:#fff; border-radius:18px; padding:22px 18px; font-size:40px; text-align:right; min-height:92px; word-break:break-all; font-variant-numeric:tabular-nums; margin-bottom:12px; }
-  .calc-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
-  .calc-grid button { padding:17px 0; font-size:19px; border:none; border-radius:50%; background:#fff; color:#14161c; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-  .calc-grid button.op { background:#ff9f0a; color:#fff; }
-  .calc-grid button.fn { background:#e6e8ee; }
+  .bigbtn.sub { background:#e8eaef; color:#14161c; }
+  .feat { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #eef0f4; align-items:flex-start; }
+  .feat:last-child { border-bottom:none; }
+  .feat .ficon { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:21px; flex:none; }
+  .feat .ftitle { font-size:15px; font-weight:700; color:#14161c; }
+  .feat .fdesc { font-size:12.5px; color:#767c8c; margin-top:2px; line-height:1.5; }
+  .feat button { margin-left:auto; flex:none; padding:8px 13px; border:none; border-radius:16px; background:#2f7bff; color:#fff; font-size:12.5px; font-weight:600; cursor:pointer; align-self:center; }
+  /* AI voice note */
+  .wave { display:flex; align-items:center; justify-content:center; gap:3px; height:56px; margin:10px 0; }
+  .wave i { width:4px; border-radius:2px; background:#2f7bff; height:10px; }
+  .wave.live i { animation:wv .6s ease-in-out infinite; }
+  .wave.live i:nth-child(3n){ animation-delay:.12s; } .wave.live i:nth-child(4n){ animation-delay:.24s; } .wave.live i:nth-child(5n){ animation-delay:.36s; }
+  @keyframes wv { 0%,100%{ height:10px;} 50%{ height:44px;} }
+  .recbtn { width:72px; height:72px; border-radius:50%; background:#ff5a4e; border:none; color:#fff; font-size:30px; cursor:pointer; display:block; margin:8px auto; box-shadow:0 8px 22px rgba(255,90,78,.4); }
+  .recbtn.rec { animation:pulse 1.2s infinite; }
   /* gallery */
   .gal-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; }
-  .gal-grid .ph { aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:30px; overflow:hidden; }
-  .gal-grid img { width:100%; height:100%; object-fit:cover; }
-  /* camera */
-  .camwrap { background:#000; border-radius:20px; overflow:hidden; position:relative; aspect-ratio:3/4; }
-  .camwrap video { width:100%; height:100%; object-fit:cover; }
-  .camfallback { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; gap:8px; background:radial-gradient(400px 300px at 70% 20%, #35508f, transparent), linear-gradient(170deg,#23304f,#0c0f1e); font-size:15px; text-align:center; padding:20px; }
-  .shutterrow { display:flex; align-items:center; justify-content:center; gap:26px; margin-top:16px; }
-  .shutter { width:68px; height:68px; border-radius:50%; background:#fff; border:5px solid #d9dce3; cursor:pointer; }
-  .shutter:active { background:#cfd4dd; }
-  /* clock */
-  .clockface { text-align:center; padding:26px 0 8px; }
-  .clockface .ctime { font-size:56px; font-weight:250; font-variant-numeric:tabular-nums; color:#14161c; }
-  .clockface .cdate { color:#8a8f9c; font-size:14px; margin-top:4px; }
-  .sw-disp { font-size:44px; text-align:center; font-variant-numeric:tabular-nums; padding:14px 0; color:#14161c; }
-  .btnrow { display:flex; gap:10px; }
-  .btnrow button { flex:1; padding:12px; border:none; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer; background:#e8eaef; color:#14161c; }
-  .btnrow button.primary { background:#2f7bff; color:#fff; }
-  /* memo */
-  textarea.memo { width:100%; min-height:300px; border:none; border-radius:18px; padding:16px; font-size:16px; font-family:inherit; resize:vertical; background:#fff; color:#14161c; outline:none; }
-  /* dialer */
-  .dial-disp { text-align:center; font-size:34px; min-height:52px; letter-spacing:.06em; color:#14161c; font-variant-numeric:tabular-nums; }
-  .dial-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:280px; margin:6px auto; }
-  .dial-grid button { padding:13px 0; font-size:23px; border:none; border-radius:50%; background:#fff; cursor:pointer; color:#14161c; box-shadow:0 1px 3px rgba(0,0,0,.07); }
-  .callbtn { width:62px; height:62px; border-radius:50%; background:#30c48d; color:#fff; font-size:27px; border:none; cursor:pointer; display:block; margin:12px auto 0; }
-  .calling { text-align:center; padding-top:36px; }
-  .calling .cav { width:96px; height:96px; border-radius:50%; background:linear-gradient(135deg,#7ab5ff,#2f7bff); margin:0 auto 16px; display:flex; align-items:center; justify-content:center; font-size:44px; }
-  /* messages */
-  .chatbox { display:flex; flex-direction:column; gap:9px; padding-bottom:10px; }
-  .msg { max-width:76%; padding:10px 13px; border-radius:18px; font-size:14.5px; line-height:1.45; }
-  .msg.them { background:#fff; align-self:flex-start; border-bottom-left-radius:6px; color:#14161c; }
-  .msg.me { background:#2f7bff; color:#fff; align-self:flex-end; border-bottom-right-radius:6px; }
-  .chatinput { display:flex; gap:8px; }
-  .chatinput input { flex:1; padding:12px 14px; border-radius:22px; border:1px solid #dde0e7; font-size:15px; outline:none; font-family:inherit; }
-  .chatinput button { padding:0 18px; border:none; border-radius:22px; background:#2f7bff; color:#fff; font-weight:600; cursor:pointer; }
-  /* weather */
-  .whero { background:linear-gradient(160deg,#3a7bd5,#274b9f); color:#fff; border-radius:22px; padding:22px; margin-bottom:14px; }
-  .whero .wt { font-size:52px; font-weight:250; }
-  .wrow { display:flex; justify-content:space-between; padding:11px 4px; border-bottom:1px solid #e7e9ef; font-size:15px; color:#1c1e24; }
-  .wrow:last-child { border-bottom:none; }
-  /* music */
-  .disc { width:190px; height:190px; border-radius:50%; margin:22px auto; background:conic-gradient(#2b2f3d,#454b61,#2b2f3d,#59617a,#2b2f3d); display:flex; align-items:center; justify-content:center; box-shadow:0 14px 34px rgba(0,0,0,.3); }
+  .gal-grid .ph { aspect-ratio:1; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:30px; }
+  .searchbar { display:flex; gap:8px; margin-bottom:12px; }
+  .searchbar input { flex:1; padding:12px 14px; border-radius:14px; border:1px solid #dde0e7; font-size:15px; outline:none; font-family:inherit; background:#fff; }
+  .searchbar button { padding:0 16px; border:none; border-radius:14px; background:#2f7bff; color:#fff; font-weight:600; cursor:pointer; }
+  /* music disc */
+  .disc { width:180px; height:180px; border-radius:50%; margin:20px auto; background:conic-gradient(#2b2f3d,#454b61,#2b2f3d,#59617a,#2b2f3d); display:flex; align-items:center; justify-content:center; box-shadow:0 14px 34px rgba(0,0,0,.3); }
   .disc.playing { animation:spin 7s linear infinite; }
-  .disc i { width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,#ffb35c,#ff6a88); display:flex; align-items:center; justify-content:center; font-size:30px; font-style:normal; }
+  .disc i { width:60px; height:60px; border-radius:50%; background:linear-gradient(135deg,#ffb35c,#ff6a88); display:flex; align-items:center; justify-content:center; font-size:28px; font-style:normal; }
   @keyframes spin { to { transform:rotate(360deg); } }
   .prog { height:5px; background:#e2e5ec; border-radius:3px; overflow:hidden; margin:16px 6px 6px; }
   .prog i { display:block; height:100%; width:0%; background:#2f7bff; }
   .mctrl { display:flex; justify-content:center; align-items:center; gap:30px; font-size:26px; margin-top:12px; }
   .mctrl .play { width:62px; height:62px; border-radius:50%; background:#2f7bff; color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px; cursor:pointer; border:none; }
-  .flashoverlay { position:absolute; inset:0; background:#fffbe8; z-index:180; display:none; }
-  .toast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); background:rgba(20,22,30,.92); color:#fff; padding:10px 18px; border-radius:20px; font-size:13.5px; z-index:190; opacity:0; pointer-events:none; transition:all .3s; white-space:nowrap; }
+  .toast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); background:rgba(20,22,30,.92); color:#fff; padding:10px 18px; border-radius:20px; font-size:13.5px; z-index:190; opacity:0; pointer-events:none; transition:all .3s; white-space:nowrap; max-width:92%; }
   .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
   .sidebtn { position:absolute; right:-7px; top:170px; width:4px; height:86px; background:#3a3f4c; border-radius:2px; cursor:pointer; z-index:210; }
+  .codebig { font-size:44px; font-weight:800; letter-spacing:.14em; text-align:center; padding:16px 0 4px; color:#14161c; font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -194,41 +178,70 @@
   <div class="screen" id="screen">
     <div class="wallpaper" id="wallpaper"></div>
 
-    <!-- Status bar -->
     <div class="statusbar" id="statusbar">
       <span id="sbTime">--:--</span>
-      <span class="sicons">
-        <span id="sbAir" class="hidden">✈️</span>
-        <span id="sbNet">5G</span>
-        <span id="sbWifi">📶</span>
-        <span class="batt"><span id="sbBattPct">82%</span><span class="battbox"><span class="battfill" id="sbBattFill" style="width:82%"></span></span></span>
+      <span class="sicons"><span id="sbAir" class="hidden">✈️</span><span id="sbNet">5G</span><span>📶</span>
+      <span class="batt"><span>82%</span><span class="battbox"><span class="battfill" style="width:82%"></span></span></span></span>
+    </div>
+
+    <!-- HyperIsland -->
+    <div class="island" id="island">
+      <span class="icompact" style="display:flex;align-items:center;gap:9px">
+        <span class="idot"></span><span id="islandText">HyperIsland</span>
+        <span class="eq"><i></i><i></i><i></i><i></i></span>
       </span>
+      <span class="iexpand" id="islandExpand"></span>
     </div>
 
     <!-- Lock screen -->
     <div class="layer" id="lockLayer">
-      <div class="locktime" id="lockTime">--:--</div>
+      <div class="lockclock szM f1" id="lockClock">--:--</div>
       <div class="lockdate" id="lockDate">--</div>
-      <div class="locknotifs">
-        <div class="notif"><div class="nicon" style="background:#ff5f8f">💬</div><div><div class="ntitle">メッセージ ・ 瑛心</div><div class="nbody">HyperOS 4もう触った？やばいらしいよ</div></div><span class="ntime">今</span></div>
-        <div class="notif"><div class="nicon" style="background:#2f7bff">⬆️</div><div><div class="ntitle">システムアップデート</div><div class="nbody">HyperOS 4.0.1 安定版が利用可能です（妄想）</div></div><span class="ntime">3分前</span></div>
+      <div class="nstack" id="nstack">
+        <div class="behind1 glass-dark"></div><div class="behind2 glass-dark"></div>
+        <div class="ncard glass-dark front"><div class="nicon" style="background:#ff5f8f">💬</div>
+          <div><div class="ntitle">メッセージ ・ 瑛心</div><div class="nbody">HyperOS 4もう触った？やばいらしいよ</div></div><span class="ntime">今</span></div>
       </div>
-      <div class="lockshortcuts">
-        <div class="sc" id="lockFlash">🔦</div>
-        <div class="sc" id="lockCam">📷</div>
+      <div class="stackhint">▲ 通知スタック（4件）タップで展開 — HyperOS 4の新機能</div>
+      <div class="nstacklist" id="nstackList">
+        <div class="ncard glass-dark"><div class="nicon" style="background:#2f7bff">⬆️</div><div><div class="ntitle">システム</div><div class="nbody">HyperOS 4.0 安定版にアップデート完了</div></div><span class="ntime">3分前</span></div>
+        <div class="ncard glass-dark"><div class="nicon" style="background:#30c48d">📦</div><div><div class="ntitle">配送</div><div class="nbody">お荷物が近くの営業所に到着しました</div></div><span class="ntime">1時間前</span></div>
+        <div class="ncard glass-dark"><div class="nicon" style="background:#ffa53d">🎫</div><div><div class="ntitle">映画チケット</div><div class="nbody">明日18:30 広島バルト11 上映開始</div></div><span class="ntime">2時間前</span></div>
+        <div class="ncard glass-dark"><div class="nicon" style="background:#8e6bd8">🐶</div><div><div class="ntitle">マロ</div><div class="nbody">（散歩の時間です）</div></div><span class="ntime">3時間前</span></div>
       </div>
-      <div class="unlockhint">⬆ タップ or 上にスワイプでロック解除</div>
+      <div class="lockbtns">
+        <button id="editBtn">🎨 ロック画面を編集</button>
+        <button id="flashBtn">🔦 ライト</button>
+      </div>
+      <div id="editorPanel" class="glass-dark">
+        <h3>🎨 ロック画面エディター（HyperOS 4）</h3>
+        <div class="edrow"><div class="edlabel">時計のサイズ</div><div class="edopts" id="edSize">
+          <button data-v="szS">小</button><button data-v="szM" class="sel">中</button><button data-v="szL">特大</button></div></div>
+        <div class="edrow"><div class="edlabel">フォント</div><div class="edopts" id="edFont">
+          <button data-v="f1" class="sel">スリム</button><button data-v="f2">太字</button><button data-v="f3">セリフ</button></div></div>
+        <div class="edrow"><div class="edlabel">壁紙</div><div class="wpdots" id="edWp">
+          <div class="wpdot sel" data-v="" style="background:linear-gradient(150deg,#4058c9,#7a3fd1)"></div>
+          <div class="wpdot" data-v="wp2" style="background:linear-gradient(150deg,#0a7d8c,#2f6fd0)"></div>
+          <div class="wpdot" data-v="wp3" style="background:linear-gradient(150deg,#c94f7c,#7a3fd1)"></div>
+          <div class="wpdot" data-v="wp4" style="background:linear-gradient(150deg,#4a5160,#171a21)"></div></div></div>
+        <button class="bigbtn" id="edDone" style="margin:2px 0 0">完了</button>
+      </div>
+      <div class="unlockhint">⬆ タップ or 上スワイプでロック解除</div>
     </div>
 
     <!-- Home screen -->
     <div class="layer hidden" id="homeLayer">
-      <div class="widget" id="homeWidget">
-        <div><div class="wtime" id="wTime">--:--</div><div class="wdate" id="wDate">--</div></div>
-        <div class="wweather"><div class="wtemp">☀️ 14°</div><div class="wcond">広島市 ・ 晴れ</div></div>
-      </div>
+      <div class="wstack" id="wstack"></div>
       <div class="grid" id="appGrid"></div>
-      <div class="pagedots"><span class="on"></span><span></span></div>
-      <div class="dock" id="dock"></div>
+      <div class="folderpop glass-dark" id="folderPop">
+        <h3>📁 ツール（サイズ変更できるフォルダ）</h3>
+        <div class="grid" id="folderGrid" style="padding:0"></div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button id="folderSmall" style="flex:1;padding:9px;border:none;border-radius:12px;background:rgba(255,255,255,.15);color:#fff;cursor:pointer">小さい表示</button>
+          <button id="folderClose" style="flex:1;padding:9px;border:none;border-radius:12px;background:#2f7bff;color:#fff;cursor:pointer">閉じる</button>
+        </div>
+      </div>
+      <div class="dock glass" id="dock"></div>
     </div>
 
     <!-- App window -->
@@ -239,360 +252,355 @@
 
     <!-- Control center -->
     <div class="layer" id="ccLayer">
+      <div style="color:#fff;font-size:13px;opacity:.85;margin-bottom:10px">✨ Soft Light Glass コントロールセンター</div>
       <div class="ccgrid" id="ccGrid"></div>
-      <div class="ccwide"><label>🔆 画面の明るさ</label><input type="range" id="brightRange" min="35" max="100" value="100"></div>
-      <div class="ccwide"><label>🔊 音量</label><input type="range" id="volRange" min="0" max="100" value="60"></div>
+      <div class="ccwide glass"><label>🔆 画面の明るさ</label><input type="range" id="brightRange" min="35" max="100" value="100"></div>
+      <div class="ccwide glass"><label>🔊 音量</label><input type="range" min="0" max="100" value="60"></div>
       <div class="ccclose" id="ccClose">タップで閉じる</div>
     </div>
 
-    <div class="flashoverlay" id="flashOverlay"></div>
-    <div class="holecam"></div>
     <div class="homebar" id="homeBar"></div>
     <div class="toast" id="toast"></div>
   </div>
-  <div class="sidebtn" id="powerBtn" title="電源ボタン"></div>
+  <div class="sidebtn" id="powerBtn"></div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
-const state = {
-  wifi:true, bt:true, airplane:false, flash:false, dnd:false, rotate:true,
-  battery:82, photos:[], currentApp:null, playing:false, prog:0
-};
 const days = ['日','月','火','水','木','金','土'];
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+const state = { wifi:true, bt:true, airplane:false, flash:false, dnd:false, playing:false, prog:0, timerLeft:0, timerIv:null, savedCode:'' };
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2400); }
 
 /* ===== Clock ===== */
 function tick(){
   const d=new Date(), hh=String(d.getHours()).padStart(2,'0'), mm=String(d.getMinutes()).padStart(2,'0');
-  $('sbTime').textContent = hh+':'+mm;
-  $('lockTime').textContent = hh+':'+mm;
-  $('wTime').textContent = hh+':'+mm;
-  const ds = (d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）';
-  $('lockDate').textContent = ds;
-  $('wDate').textContent = ds;
+  $('sbTime').textContent=hh+':'+mm;
+  $('lockClock').textContent=hh+':'+mm;
+  $('lockDate').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）';
+  const wc=$('wClockTime'); if(wc) wc.textContent=hh+':'+mm;
+  const wd=$('wClockDate'); if(wd) wd.textContent=(d.getMonth()+1)+'/'+d.getDate()+'（'+days[d.getDay()]+'）';
 }
-setInterval(tick, 1000); tick();
+setInterval(tick,1000);
 
-/* ===== Battery (slow drain) ===== */
-setInterval(()=>{ if(state.battery>1){ state.battery--; renderBatt(); } }, 90000);
-function renderBatt(){
-  $('sbBattPct').textContent = state.battery+'%';
-  const f=$('sbBattFill'); f.style.width=state.battery+'%'; f.classList.toggle('low', state.battery<=20);
+/* ===== HyperIsland ===== */
+let islandMode='idle'; // idle | music | timer | code
+function islandRender(){
+  const isl=$('island'), txt=$('islandText'), ex=$('islandExpand');
+  isl.classList.toggle('playing', islandMode==='music' && state.playing);
+  if(islandMode==='music'){ txt.textContent = state.playing ? '🎵 夜に駆ける（気分）' : '🎵 音楽'; }
+  else if(islandMode==='timer'){ txt.textContent='⏱️ '+fmtTime(state.timerLeft); }
+  else if(islandMode==='code'){ txt.textContent='🔢 コードを保管中'; }
+  else { txt.textContent='HyperIsland'; }
+  if(isl.classList.contains('expanded')){
+    if(islandMode==='timer') ex.innerHTML='<div>⏱️ タイマー <b style="font-size:19px">'+fmtTime(state.timerLeft)+'</b></div><div class="ibtns"><button onclick="islandAct(\'tstop\')">停止</button><button onclick="islandAct(\'tadd\')">+1分</button></div>';
+    else if(islandMode==='music') ex.innerHTML='<div>🎵 夜に駆ける（気分）</div><div class="ibtns"><button onclick="islandAct(\'mplay\')">'+(state.playing?'⏸ 一時停止':'▶ 再生')+'</button><button onclick="islandAct(\'mnext\')">⏭ 次へ</button></div>';
+    else if(islandMode==='code') ex.innerHTML='<div>🔢 コードアイランド</div><div style="font-size:26px;font-weight:800;letter-spacing:.15em;margin-top:4px">'+(state.savedCode||'----')+'</div><div class="ibtns"><button onclick="islandAct(\'cclear\')">削除</button></div>';
+    else ex.innerHTML='<div>✨ HyperIsland（HyperOS 4）</div><div style="font-size:12px;opacity:.8;margin-top:3px">音楽・タイマー・コードがここに集まります。対応サービス130以上</div><div class="ibtns"><button onclick="islandAct(\'demo_timer\')">⏱️ タイマー</button><button onclick="islandAct(\'demo_music\')">🎵 音楽</button><button onclick="islandAct(\'demo_code\')">🔢 コード</button></div>';
+  }
 }
+function fmtTime(s){ return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+$('island').addEventListener('click', e=>{
+  if(e.target.tagName==='BUTTON') return;
+  $('island').classList.toggle('expanded'); islandRender();
+});
+window.islandAct=function(act){
+  if(act==='demo_timer'){ startTimer(180); }
+  if(act==='demo_music'){ islandMode='music'; state.playing=true; islandRender(); toast('🎵 島で再生中（気分）'); }
+  if(act==='demo_code'){ if(!state.savedCode){ state.savedCode='1015'; } islandMode='code'; islandRender(); }
+  if(act==='mplay'){ state.playing=!state.playing; islandRender(); }
+  if(act==='mnext'){ toast('⏭ 次の曲へ（気分）'); }
+  if(act==='tstop'){ stopTimer(); islandMode='idle'; islandRender(); }
+  if(act==='tadd'){ state.timerLeft+=60; islandRender(); }
+  if(act==='cclear'){ state.savedCode=''; islandMode='idle'; islandRender(); toast('コードを削除しました'); }
+};
+function startTimer(sec){
+  stopTimer(); state.timerLeft=sec; islandMode='timer';
+  state.timerIv=setInterval(()=>{ state.timerLeft--;
+    if(state.timerLeft<=0){ stopTimer(); islandMode='idle'; islandRender(); toast('⏱️ タイマー終了！'); $('island').classList.add('expanded'); setTimeout(()=>$('island').classList.remove('expanded'),2600); return; }
+    islandRender();
+  },1000);
+  islandRender();
+}
+function stopTimer(){ if(state.timerIv){ clearInterval(state.timerIv); state.timerIv=null; } }
 
 /* ===== Lock / unlock ===== */
 let locked=true;
-function unlock(openApp){
-  locked=false; $('lockLayer').classList.add('hidden'); $('homeLayer').classList.remove('hidden');
-  if(openApp) setTimeout(()=>launch(openApp), 60);
+function unlock(){ locked=false; $('lockLayer').classList.add('hidden'); $('homeLayer').classList.remove('hidden'); $('editorPanel').classList.remove('open'); }
+function lock(){ locked=true; closeCC(); closeApp(); $('homeLayer').classList.add('hidden'); $('lockLayer').classList.remove('hidden'); $('island').classList.remove('expanded'); }
+$('lockLayer').addEventListener('click', e=>{
+  if(e.target.closest('#editorPanel') || e.target.closest('.lockbtns') || e.target.closest('#nstack')) return;
+  unlock();
+});
+let ty=null;
+$('lockLayer').addEventListener('touchstart', e=>{ ty=e.touches[0].clientY; }, {passive:true});
+$('lockLayer').addEventListener('touchend', e=>{ if(ty!==null && ty-e.changedTouches[0].clientY>40 && !$('editorPanel').classList.contains('open')) unlock(); ty=null; }, {passive:true});
+$('powerBtn').addEventListener('click', ()=>{ locked?unlock():lock(); });
+$('flashBtn').addEventListener('click', e=>{ e.stopPropagation(); toast('🔦 ライト点灯（画面が明るくなる演出は省略）'); });
+$('nstack').addEventListener('click', e=>{ e.stopPropagation(); $('nstackList').classList.toggle('open'); });
+
+/* ===== Lock editor ===== */
+$('editBtn').addEventListener('click', e=>{ e.stopPropagation(); $('editorPanel').classList.toggle('open'); });
+$('edDone').addEventListener('click', ()=>{ $('editorPanel').classList.remove('open'); toast('🎨 ロック画面を保存しました'); });
+function edGroup(id, fn){ $(id).querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{ $(id).querySelectorAll('button').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); fn(b.dataset.v); })); }
+edGroup('edSize', v=>{ $('lockClock').classList.remove('szS','szM','szL'); $('lockClock').classList.add(v); });
+edGroup('edFont', v=>{ $('lockClock').classList.remove('f1','f2','f3'); $('lockClock').classList.add(v); });
+$('edWp').querySelectorAll('.wpdot').forEach(d=>d.addEventListener('click', ()=>{
+  $('edWp').querySelectorAll('.wpdot').forEach(x=>x.classList.remove('sel')); d.classList.add('sel');
+  $('wallpaper').className='wallpaper '+d.dataset.v;
+}));
+
+/* ===== Widget stack ===== */
+const WIDGETS = [
+  { html:'<div><div class="wbig" id="wClockTime">--:--</div><div class="wsub" id="wClockDate">--</div></div><div class="wright">🕐</div>', app:'whatsnew' },
+  { html:'<div><div class="wbig">☀️ 14°</div><div class="wsub">広島市 ・ 晴れ時々くもり</div></div><div class="wright" style="font-size:14px;text-align:right">明日 13°<br><span style="opacity:.8">土曜 12°</span></div>', app:'whatsnew' },
+  { html:'<div><div class="wbig" style="font-size:26px">🎵 夜に駆ける</div><div class="wsub">タップで島と連動再生</div></div><div class="wright">🎧</div>', app:'music' },
+];
+let wIdx=0;
+function renderWidgets(){
+  const ws=$('wstack');
+  ws.innerHTML = WIDGETS.map((w,i)=>'<div class="wcard glass'+(i===wIdx?'':' off')+'" data-app="'+w.app+'">'+w.html+'</div>').join('') +
+    '<div class="wdots">'+WIDGETS.map((_,i)=>'<span class="'+(i===wIdx?'on':'')+'"></span>').join('')+'</div>';
+  ws.querySelectorAll('.wcard').forEach(c=>c.addEventListener('click', ()=>launch(c.dataset.app)));
+  tick();
 }
-function lock(){
-  locked=true; closeCC(); closeApp(); $('homeLayer').classList.add('hidden'); $('lockLayer').classList.remove('hidden');
-}
-$('lockLayer').addEventListener('click', e=>{ if(e.target.closest('.sc')) return; unlock(); });
-let touchY=null;
-$('lockLayer').addEventListener('touchstart', e=>{ touchY=e.touches[0].clientY; }, {passive:true});
-$('lockLayer').addEventListener('touchend', e=>{ if(touchY!==null && touchY - e.changedTouches[0].clientY > 40) unlock(); touchY=null; }, {passive:true});
-$('powerBtn').addEventListener('click', ()=>{ locked ? unlock() : lock(); });
-$('lockFlash').addEventListener('click', e=>{ e.stopPropagation(); toggleFlash(); });
-$('lockCam').addEventListener('click', e=>{ e.stopPropagation(); unlock('camera'); });
+$('wstack').addEventListener('click', e=>{ if(e.target.closest('.wcard')) return; });
+let wy=null;
+$('wstack').addEventListener('touchstart', e=>{ wy=e.touches[0].clientY; }, {passive:true});
+$('wstack').addEventListener('touchend', e=>{ if(wy===null) return; const dy=wy-e.changedTouches[0].clientY;
+  if(Math.abs(dy)>24){ wIdx=(wIdx+(dy>0?1:-1)+WIDGETS.length)%WIDGETS.length; renderWidgets(); } wy=null; }, {passive:true});
+$('wstack').addEventListener('dblclick', ()=>{ wIdx=(wIdx+1)%WIDGETS.length; renderWidgets(); });
+renderWidgets();
 
 /* ===== Home apps ===== */
 const APPS = [
-  {id:'phone',  name:'電話',     icon:'📞', bg:'linear-gradient(145deg,#3ddc84,#12b76a)'},
-  {id:'msg',    name:'メッセージ', icon:'💬', bg:'linear-gradient(145deg,#5ea2ff,#2f7bff)', badge:2},
-  {id:'camera', name:'カメラ',   icon:'📷', bg:'linear-gradient(145deg,#e8eaf2,#b9bfce)'},
-  {id:'gallery',name:'ギャラリー', icon:'🌸', bg:'linear-gradient(145deg,#ffb3c8,#ff7ba9)'},
-  {id:'weather',name:'天気',     icon:'🌤️', bg:'linear-gradient(145deg,#57b6ff,#2f6fd0)'},
-  {id:'clock',  name:'時計',     icon:'🕐', bg:'linear-gradient(145deg,#3c4152,#191c26)'},
-  {id:'calc',   name:'電卓',     icon:'🧮', bg:'linear-gradient(145deg,#ffa53d,#ff7a1a)'},
-  {id:'memo',   name:'メモ',     icon:'📝', bg:'linear-gradient(145deg,#ffd94d,#f5b921)'},
-  {id:'music',  name:'音楽',     icon:'🎵', bg:'linear-gradient(145deg,#ff6a88,#e83e6b)'},
-  {id:'store',  name:'ストア',   icon:'🛍️', bg:'linear-gradient(145deg,#ff8a3d,#f9571d)'},
-  {id:'mi',     name:'Mi Home',  icon:'🏠', bg:'linear-gradient(145deg,#39d0d8,#12a5b4)'},
-  {id:'settings',name:'設定',    icon:'⚙️', bg:'linear-gradient(145deg,#c9cedb,#98a0b3)'},
+  {id:'whatsnew', name:'新機能', icon:'✨', bg:'linear-gradient(145deg,#7ab5ff,#2f7bff)'},
+  {id:'aivoice', name:'AIボイスメモ', icon:'🎙️', bg:'linear-gradient(145deg,#b18cff,#7a4fd0)'},
+  {id:'gallery', name:'ギャラリー', icon:'🌸', bg:'linear-gradient(145deg,#ffb3c8,#ff7ba9)'},
+  {id:'music', name:'音楽', icon:'🎵', bg:'linear-gradient(145deg,#ff6a88,#e83e6b)'},
+  {id:'timer', name:'タイマー', icon:'⏱️', bg:'linear-gradient(145deg,#3c4152,#191c26)'},
+  {id:'code', name:'コード保管', icon:'🔢', bg:'linear-gradient(145deg,#39d0d8,#128a94)'},
+  {id:'folder', name:'ツール', icon:'📁', bg:'linear-gradient(145deg,#ffd94d,#f5a623)'},
+  {id:'settings', name:'設定', icon:'⚙️', bg:'linear-gradient(145deg,#d6dae6,#98a0b3)'},
 ];
-function appEl(a, inDock){
+const grid=$('appGrid');
+APPS.forEach(a=>{
   const d=document.createElement('div'); d.className='app';
-  d.innerHTML = '<div class="aicon" style="background:'+a.bg+'">'+a.icon+(a.badge?'<span class="badge">'+a.badge+'</span>':'')+'</div><div class="aname">'+a.name+'</div>';
-  d.addEventListener('click', ()=>launch(a.id));
-  return d;
-}
-const grid=$('appGrid'); APPS.slice(0,12).forEach(a=>grid.appendChild(appEl(a)));
-const dock=$('dock'); ['phone','msg','camera','settings'].forEach(id=>dock.appendChild(appEl(APPS.find(a=>a.id===id), true)));
-$('homeWidget').addEventListener('click', ()=>launch('clock'));
+  d.innerHTML='<div class="aicon" style="background:'+a.bg+'">'+a.icon+'</div><div class="aname">'+a.name+'</div>';
+  d.addEventListener('click', ()=>{ if(a.id==='folder'){ $('folderPop').classList.add('open'); } else launch(a.id); });
+  grid.appendChild(d);
+});
+const FOLDER_APPS = [
+  {id:'timer', name:'タイマー', icon:'⏱️', bg:'linear-gradient(145deg,#3c4152,#191c26)'},
+  {id:'code', name:'コード', icon:'🔢', bg:'linear-gradient(145deg,#39d0d8,#128a94)'},
+  {id:'aivoice', name:'AIメモ', icon:'🎙️', bg:'linear-gradient(145deg,#b18cff,#7a4fd0)'},
+  {id:'settings', name:'設定', icon:'⚙️', bg:'linear-gradient(145deg,#d6dae6,#98a0b3)'},
+];
+const fg=$('folderGrid');
+FOLDER_APPS.forEach(a=>{
+  const d=document.createElement('div'); d.className='app';
+  d.innerHTML='<div class="aicon" style="background:'+a.bg+'">'+a.icon+'</div><div class="aname">'+a.name+'</div>';
+  d.addEventListener('click', ()=>{ $('folderPop').classList.remove('open'); launch(a.id); });
+  fg.appendChild(d);
+});
+$('folderClose').addEventListener('click', ()=>$('folderPop').classList.remove('open'));
+$('folderSmall').addEventListener('click', e=>{ const p=$('folderPop'); const small=p.style.transform==='scale(0.82)'; p.style.transform=small?'':'scale(0.82)'; e.target.textContent=small?'小さい表示':'大きい表示'; toast('📁 フォルダのサイズ変更（HyperOS 4）'); });
+const dock=$('dock');
+['whatsnew','music','gallery','settings'].forEach(id=>{ const a=APPS.find(x=>x.id===id);
+  const d=document.createElement('div'); d.className='app';
+  d.innerHTML='<div class="aicon" style="background:'+a.bg+'">'+a.icon+'</div><div class="aname">'+a.name+'</div>';
+  d.addEventListener('click', ()=>launch(id)); dock.appendChild(d);
+});
 
 /* ===== Control center ===== */
 const TILES = [
-  {id:'wifi', icon:'📶', label:'Wi-Fi', cls:''},
-  {id:'bt', icon:'🔷', label:'Bluetooth', cls:''},
-  {id:'airplane', icon:'✈️', label:'機内モード', cls:'warm'},
-  {id:'flash', icon:'🔦', label:'ライト', cls:'warm'},
-  {id:'dnd', icon:'🌙', label:'おやすみ', cls:''},
-  {id:'rotate', icon:'🔄', label:'自動回転', cls:''},
-  {id:'shot', icon:'📸', label:'スクショ', cls:''},
-  {id:'rec', icon:'⏺️', label:'画面録画', cls:'warm'},
+  {id:'wifi', icon:'📶', label:'Wi-Fi'}, {id:'bt', icon:'🔷', label:'Bluetooth'},
+  {id:'airplane', icon:'✈️', label:'機内モード'}, {id:'flash', icon:'🔦', label:'ライト'},
+  {id:'dnd', icon:'🌙', label:'おやすみ'}, {id:'glassfx', icon:'✨', label:'ガラス効果'},
+  {id:'islandsw', icon:'🏝️', label:'HyperIsland'}, {id:'aivoiceT', icon:'🎙️', label:'AIメモ'},
 ];
 const ccGrid=$('ccGrid');
 TILES.forEach(t=>{
-  const el=document.createElement('div'); el.className='tile '+t.cls; el.id='tile_'+t.id;
+  const el=document.createElement('div'); el.className='tile glass'; el.id='tile_'+t.id;
   el.innerHTML='<div class="ticon">'+t.icon+'</div><div>'+t.label+'</div>';
-  el.addEventListener('click', ()=>tileTap(t.id));
+  el.addEventListener('click', ()=>{
+    if(t.id==='aivoiceT'){ closeCC(); launch('aivoice'); return; }
+    if(t.id==='glassfx'){ toast('✨ Soft Light Glass：光の屈折を再現した新デザイン'); el.classList.toggle('on'); return; }
+    if(t.id==='islandsw'){ $('island').classList.toggle('hidden'); el.classList.toggle('on', !$('island').classList.contains('hidden')); return; }
+    state[t.id]=!state[t.id]; el.classList.toggle('on', state[t.id]);
+    $('sbAir').classList.toggle('hidden', !state.airplane);
+    $('sbNet').textContent = state.airplane ? '' : '5G';
+  });
   ccGrid.appendChild(el);
 });
-function renderTiles(){
-  TILES.forEach(t=>{ $('tile_'+t.id).classList.toggle('on', !!state[t.id]); });
-  $('sbAir').classList.toggle('hidden', !state.airplane);
-  $('sbNet').textContent = state.airplane ? '' : '5G';
-  $('sbWifi').style.opacity = (state.wifi && !state.airplane) ? 1 : .3;
-}
-function tileTap(id){
-  if(id==='shot'){ toast('📸 スクリーンショットを保存しました（気分）'); closeCC(); return; }
-  if(id==='rec'){ toast('⏺️ 画面録画はコンセプト版では未実装です'); return; }
-  if(id==='flash'){ toggleFlash(); renderTiles(); return; }
-  state[id]=!state[id];
-  if(id==='airplane' && state.airplane) toast('✈️ 機内モード ON：通信は止まった（ことになってる）');
-  renderTiles();
-}
-function toggleFlash(){
-  state.flash=!state.flash;
-  $('flashOverlay').style.display = state.flash ? 'block':'none';
-  if(state.flash) toast('🔦 ライト点灯');
-  renderTiles();
-}
-renderTiles();
+['wifi','bt','islandsw'].forEach(id=>{ const el=$('tile_'+id); if(el) el.classList.add('on'); });
 let ccOpen=false;
 function openCC(){ ccOpen=true; $('ccLayer').classList.add('open'); }
 function closeCC(){ ccOpen=false; $('ccLayer').classList.remove('open'); }
 $('statusbar').addEventListener('click', ()=>{ if(!locked) ccOpen?closeCC():openCC(); });
 $('ccClose').addEventListener('click', closeCC);
 $('brightRange').addEventListener('input', e=>{ $('wallpaper').style.filter='brightness('+(e.target.value/100)+')'; });
-$('volRange').addEventListener('input', e=>{ if(e.target.value==0) toast('🔇 音量ゼロ'); });
 
-/* ===== App window framework ===== */
+/* ===== App framework ===== */
 function launch(id){
   state.currentApp=id;
-  const a=APPS.find(x=>x.id===id);
+  const a=APPS.find(x=>x.id===id) || FOLDER_APPS.find(x=>x.id===id);
   $('appTitle').textContent=a?a.name:id;
   $('appLayer').classList.add('open');
-  BUILDERS[id] ? BUILDERS[id]() : ($('appBody').innerHTML='<div class="card"><div class="row">このアプリはコンセプト版です</div></div>');
+  if(BUILDERS[id]) BUILDERS[id]();
 }
-function closeApp(){ $('appLayer').classList.remove('open'); state.currentApp=null; stopCamera(); }
+function closeApp(){ $('appLayer').classList.remove('open'); state.currentApp=null; }
 $('appBack').addEventListener('click', closeApp);
-$('homeBar').addEventListener('click', ()=>{ if(ccOpen){ closeCC(); return; } if(state.currentApp) closeApp(); });
-function sw(id, on, fn){
-  return '<div class="switch'+(on?' on':'')+'" data-sw="'+id+'" onclick="swTap(this,\''+id+'\')"></div>';
-}
-window.swTap=function(el,id){
-  el.classList.toggle('on'); const on=el.classList.contains('on');
-  if(id==='wifi'){ state.wifi=on; renderTiles(); }
-  if(id==='bt'){ state.bt=on; renderTiles(); }
-  if(id==='airplane'){ state.airplane=on; renderTiles(); }
-  if(id==='dnd'){ state.dnd=on; renderTiles(); }
-  if(id==='update'){ toast(on?'⬆️ 自動アップデート ON':'⬆️ 自動アップデート OFF'); }
-  if(id==='vibe'){ toast(on?'📳 バイブレーション ON':'📳 バイブレーション OFF'); }
-};
+$('homeBar').addEventListener('click', ()=>{ if(ccOpen){ closeCC(); return; } if($('folderPop').classList.contains('open')){ $('folderPop').classList.remove('open'); return; } if(state.currentApp) closeApp(); });
+window.swHtml=function(id,on){ return '<div class="switch'+(on?' on':'')+'" onclick="this.classList.toggle(\'on\'); toast(\'切り替えました（気分）\')"></div>'; };
+islandRender();
 </script>
 <script>
-let camStream=null;
-function stopCamera(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } }
-const PRESET_PHOTOS = [
-  {e:'🐶', g:'linear-gradient(150deg,#ffd9a0,#ff9d76)', label:'マロ'},
-  {e:'🌅', g:'linear-gradient(150deg,#ffb35c,#ff6a88)', label:'夕焼け'},
-  {e:'🍜', g:'linear-gradient(150deg,#ffe29a,#ffa53d)', label:'ラーメン'},
-  {e:'🏯', g:'linear-gradient(150deg,#a8e063,#56ab2f)', label:'おでかけ'},
-  {e:'🎮', g:'linear-gradient(150deg,#667eea,#764ba2)', label:'ゲーム'},
-  {e:'🌸', g:'linear-gradient(150deg,#fbc2eb,#f78fb3)', label:'さくら'},
+const FEATURES = [
+  {icon:'✨', c:'#2f7bff', t:'Soft Light Glass', d:'光が屈折するような半透明ガラスデザイン。パネルやコントロールセンター全体が新しく。', go:'cc', btn:'見てみる'},
+  {icon:'🏝️', c:'#30c48d', t:'HyperIsland', d:'音楽・タイマー・配達などが画面上の「島」に集約。対応サービス130以上。コードや番号も島に保管できる新機能つき。', go:'island', btn:'島を開く'},
+  {icon:'🎨', c:'#ff7ba9', t:'ロック画面カスタマイズ', d:'時計のサイズとフォントを自由に変更可能に。', go:'lockedit', btn:'編集する'},
+  {icon:'🗂️', c:'#ffa53d', t:'通知スタック', d:'通知がカードの束みたいに重なって表示。タップで展開してまとめて確認。', go:'lockstack', btn:'見てみる'},
+  {icon:'🧩', c:'#7a4fd0', t:'ウィジェットスタック', d:'同じ場所に複数のウィジェットを重ねて、スワイプで切り替え。ホーム画面がすっきり。', go:'wstack', btn:'試す'},
+  {icon:'📁', c:'#f5a623', t:'フォルダのサイズ変更', d:'アプリフォルダを大きくも小さくも開けるように。', go:'folder', btn:'開く'},
+  {icon:'🎙️', c:'#8e6bd8', t:'HyperAI：AIボイスメモ', d:'録音を自動で文字起こし＋要約＋ToDo化。AIギャラリー検索や会話翻訳も。', go:'aivoice', btn:'試す'},
+  {icon:'🚀', c:'#12a5b4', t:'HyperCore（性能）', d:'アプリ起動がHyperOS 3比で約8.7%高速化（Xiaomi公表値）。フレーム落ちも大幅減。', go:'settings', btn:'詳細'},
 ];
 const BUILDERS = {
-/* ---------- 設定 ---------- */
-settings(){
-  $('appBody').innerHTML = `
-  <div class="card"><div class="profile"><div class="avatar">🐶</div>
-    <div><div style="font-size:17px;font-weight:700;color:#14161c">あお</div><div style="font-size:13px;color:#8a8f9c">Xiaomi アカウント ・ 広島</div></div>
-    <span class="rval" style="margin-left:auto">›</span></div></div>
-  <div class="card">
-    <div class="row"><span class="ricon" style="background:#2f7bff">📶</span><div>Wi-Fi<div class="rsub">AosHome-5G</div></div>${sw('wifi', state.wifi)}</div>
-    <div class="row"><span class="ricon" style="background:#5ea2ff">🔷</span><div>Bluetooth</div>${sw('bt', state.bt)}</div>
-    <div class="row"><span class="ricon" style="background:#ff9f0a">✈️</span><div>機内モード</div>${sw('airplane', state.airplane)}</div>
-    <div class="row"><span class="ricon" style="background:#8e6bd8">🌙</span><div>おやすみモード</div>${sw('dnd', state.dnd)}</div>
-    <div class="row"><span class="ricon" style="background:#30c48d">📳</span><div>バイブレーション</div>${sw('vibe', true)}</div>
-  </div>
-  <div class="card">
-    <div class="row" onclick="deviceInfo()"><span class="ricon" style="background:#98a0b3">📱</span><div>デバイス情報<div class="rsub">HyperOS 4.0</div></div><span class="rval">›</span></div>
-    <div class="row"><span class="ricon" style="background:#ff6a88">💾</span><div style="flex:1">ストレージ<div class="rsub">128GB 中 81GB 使用</div><div class="storagebar"><i></i></div></div></div>
-    <div class="row"><span class="ricon" style="background:#ffa53d">🔋</span><div>バッテリー</div><span class="rval" id="setBatt">${state.battery}%</span></div>
-    <div class="row"><span class="ricon" style="background:#2f7bff">⬆️</span><div>自動アップデート</div>${sw('update', true)}</div>
-  </div>
-  <p style="text-align:center;color:#9aa0ae;font-size:12px;margin-top:6px">HyperOS 4 Simulator — ファンメイドのコンセプトです</p>`;
+/* ---------- 新機能ツアー ---------- */
+whatsnew(){
+  $('appBody').innerHTML =
+    '<div class="card" style="background:linear-gradient(150deg,#2f7bff,#7a3fd0);color:#fff;padding:20px 18px"><div style="font-size:22px;font-weight:800">HyperOS 4 へようこそ</div><div style="font-size:13.5px;opacity:.9;margin-top:5px;line-height:1.6">Android 17ベース。2026年8月発表、グローバル版は11月3日から配信開始。新機能をこのシミュレーターで先に体験できます。</div></div>'
+    + '<div class="card">' + FEATURES.map((f,i)=>'<div class="feat"><div class="ficon" style="background:'+f.c+'22">'+f.icon+'</div><div style="flex:1"><div class="ftitle">'+f.t+'</div><div class="fdesc">'+f.d+'</div></div><button onclick="featGo('+i+')">'+f.btn+'</button></div>').join('') + '</div>'
+    + '<p style="text-align:center;color:#9aa0ae;font-size:12px">出典：Xiaomi公式HyperOS 4ページの紹介内容をもとに再構成</p>';
 },
-/* ---------- カメラ ---------- */
-camera(){
-  stopCamera();
-  $('appBody').innerHTML = `
-  <div class="camwrap"><video id="camVideo" autoplay playsinline muted></video>
-    <div class="camfallback" id="camFallback"><div style="font-size:44px">📷</div><div>カメラを起動中…<br><span style="font-size:12.5px;opacity:.8">許可が出ない場合はファインダー（イメージ）で遊べます</span></div></div>
-  </div>
-  <div class="shutterrow"><span style="font-size:22px">🖼️</span><button class="shutter" id="shutterBtn"></button><span style="font-size:22px">🔄</span></div>
-  <p style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:10px">シャッターで撮影 → ギャラリーに保存されます</p>`;
-  const v=$('camVideo');
-  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false})
-      .then(s=>{ camStream=s; v.srcObject=s; $('camFallback').style.display='none'; })
-      .catch(()=>{});
-  }
-  $('shutterBtn').addEventListener('click', ()=>{
-    let url=null;
-    if(camStream && v.videoWidth){ const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0); url=c.toDataURL('image/jpeg',0.7); }
-    state.photos.unshift(url ? {img:url, label:'撮影した写真'} : {e:'📸', g:'linear-gradient(150deg,#667eea,#764ba2)', label:'撮影した写真'});
-    toast('📸 ギャラリーに保存しました');
+/* ---------- AIボイスメモ ---------- */
+aivoice(){
+  $('appBody').innerHTML =
+    '<div class="card" style="padding:18px 16px"><div style="font-weight:700;color:#14161c">🎙️ AIボイスメモ（HyperAI）</div>'+
+    '<div style="font-size:13px;color:#767c8c;margin-top:4px;line-height:1.6">録音すると、AIが文字起こし→要約→ToDoリスト化まで自動でやってくれる新機能。下のボタンで体験（サンプルの声で再生されます）。</div>'+
+    '<div class="wave" id="aiWave">'+('<i></i>').repeat(28)+'</div>'+
+    '<button class="recbtn" id="aiRec">🎙️</button>'+
+    '<div id="aiStatus" style="text-align:center;color:#8a8f9c;font-size:13px">タップで録音スタート</div></div>'+
+    '<div id="aiResult"></div>';
+  let step=0;
+  $('aiRec').addEventListener('click', ()=>{
+    if(step!==0) return; step=1;
+    $('aiRec').classList.add('rec'); $('aiWave').classList.add('live'); $('aiStatus').textContent='🔴 録音中…「明日の講座、13時40分までに着くように。おにぎり買って、13時に出発ね」';
+    setTimeout(()=>{ $('aiRec').classList.remove('rec'); $('aiWave').classList.remove('live'); $('aiStatus').textContent='🤖 AIが解析中…';
+      setTimeout(()=>{ step=2;
+        $('aiStatus').textContent='✅ 完了';
+        $('aiResult').innerHTML =
+          '<div class="card" style="padding:16px"><div style="font-weight:700;color:#14161c;margin-bottom:6px">📝 文字起こし</div><div style="font-size:14px;color:#33363f;line-height:1.7">「明日の講座、13時40分までに着くように。おにぎり買って、13時に出発ね」</div></div>'+
+          '<div class="card" style="padding:16px"><div style="font-weight:700;color:#14161c;margin-bottom:6px">✨ AI要約</div><div style="font-size:14px;color:#33363f;line-height:1.7">環太の入試対策講座に13:40到着が目標。出発は13時、昼食は移動中におにぎり。</div></div>'+
+          '<div class="card" style="padding:16px"><div style="font-weight:700;color:#14161c;margin-bottom:8px">✅ ToDoリスト（自動生成）</div>'+
+          ['おにぎりを買う','12:40に出発する','13:40までに環太に到着'].map(t=>'<div style="font-size:14px;color:#33363f;padding:5px 0">☐ '+t+'</div>').join('')+'</div>';
+      }, 1400);
+    }, 2600);
   });
 },
-/* ---------- ギャラリー ---------- */
+/* ---------- ギャラリー（AI検索） ---------- */
 gallery(){
-  const all=[...state.photos, ...PRESET_PHOTOS];
-  $('appBody').innerHTML = '<div class="gal-grid">'+all.map(p=>
-    p.img ? '<div class="ph"><img src="'+p.img+'" alt=""></div>'
-          : '<div class="ph" style="background:'+p.g+'" title="'+p.label+'">'+p.e+'</div>'
-  ).join('')+'</div><p style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:12px">ぜんぶで '+all.length+' 件 ・ 🐶はマロ</p>';
-},
-/* ---------- 時計 ---------- */
-clock(){
-  $('appBody').innerHTML = `
-  <div class="card"><div class="clockface"><div class="ctime" id="bigClock">--:--:--</div><div class="cdate" id="bigDate"></div></div></div>
-  <div class="card"><div style="padding:14px 16px 4px;font-weight:700;color:#14161c">⏱️ ストップウォッチ</div>
-    <div class="sw-disp" id="swDisp">00:00.0</div>
-    <div style="padding:0 16px 16px"><div class="btnrow"><button id="swStart" class="primary">スタート</button><button id="swReset">リセット</button></div></div></div>
-  <div class="card">${[['🗼','東京','+0'],['🌏','シンガポール','-1'],['🗽','ニューヨーク','-14'],['🎡','ロンドン','-9']].map(w=>'<div class="row"><span style="font-size:20px">'+w[0]+'</span><div>'+w[1]+'</div><span class="rval worldclock" data-off="'+w[2]+'">--:--</span></div>').join('')}</div>`;
-  const upd=()=>{ const d=new Date();
-    $('bigClock').textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
-    $('bigDate').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）';
-    document.querySelectorAll('.worldclock').forEach(el=>{ const t=new Date(d.getTime()+parseInt(el.dataset.off)*3600000); el.textContent=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'); });
+  const PHOTOS = [
+    {e:'🐶', g:'linear-gradient(150deg,#ffd9a0,#ff9d76)', k:'いぬ 犬 マロ 動物'},
+    {e:'🌅', g:'linear-gradient(150deg,#ffb35c,#ff6a88)', k:'夕焼け 空 風景'},
+    {e:'🍜', g:'linear-gradient(150deg,#ffe29a,#ffa53d)', k:'ラーメン 食べ物 グルメ'},
+    {e:'🏯', g:'linear-gradient(150deg,#a8e063,#56ab2f)', k:'おでかけ 風景 建物'},
+    {e:'🎮', g:'linear-gradient(150deg,#667eea,#764ba2)', k:'ゲーム 部屋'},
+    {e:'🌸', g:'linear-gradient(150deg,#fbc2eb,#f78fb3)', k:'さくら 花 春'},
+    {e:'🍔', g:'linear-gradient(150deg,#f6d365,#fda085)', k:'ハンバーガー 食べ物 グルメ'},
+    {e:'🌃', g:'linear-gradient(150deg,#35508f,#141a33)', k:'夜景 空 風景'},
+    {e:'🐱', g:'linear-gradient(150deg,#e0c3fc,#8ec5fc)', k:'ねこ 猫 動物'},
+  ];
+  window._photos=PHOTOS;
+  $('appBody').innerHTML =
+    '<div class="searchbar"><input id="gq" placeholder="🤖 AI検索：例「犬」「食べ物」「風景」"><button id="gbtn">検索</button></div>'+
+    '<div class="gal-grid" id="gGrid"></div><p id="gNote" style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:12px">HyperAIの画像検索：言葉で写真を探せます</p>';
+  const draw=list=>{ $('gGrid').innerHTML=list.map(p=>'<div class="ph" style="background:'+p.g+'">'+p.e+'</div>').join(''); };
+  draw(PHOTOS);
+  const doSearch=()=>{ const q=$('gq').value.trim();
+    if(!q){ draw(PHOTOS); $('gNote').textContent='ぜんぶ表示中'; return; }
+    const hit=PHOTOS.filter(p=>p.k.includes(q));
+    draw(hit); $('gNote').textContent=hit.length? '「'+q+'」で '+hit.length+' 件見つかりました' : '「'+q+'」は見つかりませんでした';
   };
-  upd(); const iv=setInterval(()=>{ if(state.currentApp!=='clock'){ clearInterval(iv); return; } upd(); },500);
-  let swT=0, swRun=false, swIv=null;
-  $('swStart').addEventListener('click', e=>{
-    swRun=!swRun; e.target.textContent=swRun?'ストップ':'スタート';
-    if(swRun){ const st=Date.now()-swT; swIv=setInterval(()=>{ swT=Date.now()-st; const m=Math.floor(swT/60000), s=Math.floor(swT/1000)%60, t=Math.floor(swT/100)%10; $('swDisp').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+t; },47); }
-    else clearInterval(swIv);
-  });
-  $('swReset').addEventListener('click', ()=>{ clearInterval(swIv); swRun=false; swT=0; $('swDisp').textContent='00:00.0'; $('swStart').textContent='スタート'; });
-},
-/* ---------- 電卓 ---------- */
-calc(){
-  $('appBody').innerHTML = '<div class="calc-disp" id="calcDisp">0</div><div class="calc-grid">'+
-    ['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','='].map(k=>{
-      const cls = ['÷','×','−','+','='].includes(k)?'op':(['C','±','%','⌫'].includes(k)?'fn':'');
-      return '<button class="'+cls+'" onclick="calcKey(\''+k+'\')">'+k+'</button>';
-    }).join('')+'</div>';
-  window._calc={cur:'0', acc:null, op:null, fresh:true};
-},
-/* ---------- メモ ---------- */
-memo(){
-  const saved=localStorage.getItem('hyperos4_memo')||'';
-  $('appBody').innerHTML = '<textarea class="memo" id="memoArea" placeholder="ここにメモ…（自動保存）">'+saved.replace(/</g,'&lt;')+'</textarea><p style="text-align:center;color:#8a8f9c;font-size:12.5px;margin-top:10px">入力すると自動で保存されます</p>';
-  $('memoArea').addEventListener('input', e=>localStorage.setItem('hyperos4_memo', e.target.value));
-},
-/* ---------- 電話 ---------- */
-phone(){
-  $('appBody').innerHTML = '<div id="dialWrap"><div class="dial-disp" id="dialDisp"></div><div class="dial-grid">'+
-    ['1','2','3','4','5','6','7','8','9','*','0','⌫'].map(k=>'<button onclick="dialKey(\''+k+'\')">'+k+'</button>').join('')+
-    '</div><button class="callbtn" onclick="startCall()">📞</button></div><div id="callWrap"></div>';
-  window._dial='';
-},
-/* ---------- メッセージ ---------- */
-msg(){
-  $('appBody').innerHTML = '<div class="chatbox" id="chatBox">'+
-    '<div class="msg them">HyperOS 4もう触った？</div><div class="msg them">ホーム画面の動き、ぬるぬるらしいよ</div></div>'+
-    '<div class="chatinput"><input id="chatIn" placeholder="メッセージを入力" autocomplete="off"><button id="chatSend">送信</button></div>';
-  const send=()=>{ const v=$('chatIn').value.trim(); if(!v) return;
-    $('chatBox').insertAdjacentHTML('beforeend','<div class="msg me"></div>');
-    $('chatBox').lastChild.textContent=v; $('chatIn').value='';
-    const replies=['まじで？','それな','わかる','今度見せて','草','了解！','HyperOS 4の話？','あとで電話するわ'];
-    setTimeout(()=>{ if(state.currentApp!=='msg') return; $('chatBox').insertAdjacentHTML('beforeend','<div class="msg them">'+replies[Math.floor(Math.random()*replies.length)]+'</div>'); $('appBody').scrollTop=1e6; }, 900);
-    $('appBody').scrollTop=1e6;
-  };
-  $('chatSend').addEventListener('click', send);
-  $('chatIn').addEventListener('keydown', e=>{ if(e.key==='Enter') send(); });
-},
-/* ---------- 天気 ---------- */
-weather(){
-  const rows=[['今日','☀️','14°','6°'],['明日','🌤️','13°','5°'],['土曜日','🌤️','12°','4°'],['日曜日','☁️','11°','4°'],['月曜日','🌧️','10°','3°'],['火曜日','☀️','13°','5°']];
-  $('appBody').innerHTML = '<div class="whero"><div style="font-size:15px;opacity:.9">📍 広島市</div><div class="wt">14°</div><div>晴れ ・ 最高14° / 最低6°</div><div style="font-size:13px;opacity:.85;margin-top:6px">土曜は入試対策講座。晴れそうでよかった</div></div>'+
-    '<div class="card" style="padding:6px 16px">'+rows.map(r=>'<div class="wrow"><span>'+r[0]+'</span><span>'+r[1]+'</span><span><b>'+r[2]+'</b> <span style="color:#9aa0ae">'+r[3]+'</span></span></div>').join('')+'</div>'+
-    '<p style="text-align:center;color:#9aa0ae;font-size:12px">※ シミュレーター内のダミー天気です</p>';
+  $('gbtn').addEventListener('click', doSearch);
+  $('gq').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
 },
 /* ---------- 音楽 ---------- */
 music(){
   $('appBody').innerHTML = '<div class="disc" id="disc"><i>🎧</i></div>'+
-    '<div style="text-align:center"><div style="font-size:18px;font-weight:700;color:#14161c">夜に駆ける（気分）</div><div style="color:#8a8f9c;font-size:13.5px;margin-top:3px">あおのプレイリスト ・ HyperOS Sound</div></div>'+
-    '<div class="prog"><i id="progFill"></i></div><div style="display:flex;justify-content:space-between;font-size:12px;color:#9aa0ae;padding:0 6px"><span id="progCur">0:00</span><span>3:42</span></div>'+
-    '<div class="mctrl"><span>⏮️</span><button class="play" id="playBtn">▶️</button><span>⏭️</span></div>'+
+    '<div style="text-align:center"><div style="font-size:18px;font-weight:700;color:#14161c">夜に駆ける（気分）</div><div style="color:#8a8f9c;font-size:13.5px;margin-top:3px">再生すると画面上の HyperIsland と連動します</div></div>'+
+    '<div class="prog"><i id="progFill"></i></div>'+
+    '<div class="mctrl"><span>⏮️</span><button class="play" id="playBtn">'+(state.playing?'⏸️':'▶️')+'</button><span>⏭️</span></div>'+
     '<p style="text-align:center;color:#9aa0ae;font-size:12px;margin-top:14px">※ 音は出ません。脳内再生でお楽しみください</p>';
+  $('disc').classList.toggle('playing', state.playing);
   $('playBtn').addEventListener('click', ()=>{
-    state.playing=!state.playing;
+    state.playing=!state.playing; islandMode='music';
     $('playBtn').textContent=state.playing?'⏸️':'▶️';
-    $('disc').classList.toggle('playing', state.playing);
+    $('disc').classList.toggle('playing', state.playing); islandRender();
   });
   const iv=setInterval(()=>{ if(state.currentApp!=='music'){ clearInterval(iv); return; }
-    if(state.playing){ state.prog=(state.prog+0.45)%100; $('progFill').style.width=state.prog+'%';
-      const sec=Math.floor(state.prog/100*222); $('progCur').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); } },200);
+    if(state.playing){ state.prog=(state.prog+0.45)%100; const f=$('progFill'); if(f) f.style.width=state.prog+'%'; } },200);
 },
-/* ---------- ストア ---------- */
-store(){
-  const items=[['🎧','Redmi Buds 8 Lite','¥2,780','セール中 12/7まで'],['🔊','Xiaomi サウンドアウトドア','¥4,580','セール中'],['⌨️','3COINS キーボード','¥599','あお購入済み'],['📱','Xiaomi Pad 6','中古 ¥28,000','あお購入済み']];
-  $('appBody').innerHTML = items.map(i=>'<div class="card"><div class="row"><span style="font-size:30px">'+i[0]+'</span><div><div style="font-weight:600">'+i[1]+'</div><div class="rsub">'+i[3]+'</div></div><span class="rval" style="color:#f9571d;font-weight:700">'+i[2]+'</span></div></div>').join('')+
-    '<p style="text-align:center;color:#9aa0ae;font-size:12px">※ これはダミーのストアです。買えません（買えたら困る）</p>';
+/* ---------- タイマー ---------- */
+timer(){
+  $('appBody').innerHTML =
+    '<div class="card" style="padding:20px 16px;text-align:center"><div style="font-size:15px;font-weight:700;color:#14161c">⏱️ タイマー → HyperIsland連動</div>'+
+    '<div style="font-size:13px;color:#767c8c;margin-top:5px;line-height:1.6">開始すると画面上の島に残り時間が出ます。<br>島をタップすると展開して操作できます。</div>'+
+    '<div style="display:flex;gap:10px;justify-content:center;margin-top:16px">'+
+    [60,180,300].map(s=>'<button class="bigbtn" style="width:auto;padding:12px 20px;margin:0" onclick="startTimer('+s+'); toast(\'⏱️ タイマー開始：島を見てね\')">'+(s/60)+'分</button>').join('')+
+    '</div></div>';
 },
-/* ---------- Mi Home ---------- */
-mi(){
-  $('appBody').innerHTML = '<div class="card">'+
-    '<div class="row"><span class="ricon" style="background:#39d0d8">📺</span><div>Fire TV Stick 4K Plus<div class="rsub">リビング ・ 接続中</div></div><span class="rval" style="color:#30c48d">ON</span></div>'+
-    '<div class="row"><span class="ricon" style="background:#ffa53d">🔊</span><div>Echo Dot（第3世代）×2<div class="rsub">ステレオペア ・ 音楽用</div></div><span class="rval" style="color:#30c48d">ON</span></div>'+
-    '<div class="row"><span class="ricon" style="background:#5ea2ff">🎵</span><div>Xiaomi ポケットスピーカー<div class="rsub">起動音が大きい</div></div><span class="rval">待機中</span></div>'+
-    '<div class="row"><span class="ricon" style="background:#ff6a88">🐶</span><div>マロ<div class="rsub">寝室 ・ すやすや</div></div><span class="rval">💤</span></div></div>'+
-    '<p style="text-align:center;color:#9aa0ae;font-size:12px">あおの家のデバイス一覧（ネタ）</p>';
+/* ---------- コード保管 ---------- */
+code(){
+  $('appBody').innerHTML =
+    '<div class="card" style="padding:18px 16px"><div style="font-weight:700;color:#14161c">🔢 コード＆番号アイランド</div>'+
+    '<div style="font-size:13px;color:#767c8c;margin-top:4px;line-height:1.6">認証コードや番号を HyperIsland にドラッグして保管できる HyperOS 4 の新機能。ここでは番号を入れると島に保存されます。</div>'+
+    '<div class="codebig" id="codeShow">'+(state.savedCode||'----')+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px"><input id="codeIn" placeholder="例：1015" style="flex:1;padding:12px 14px;border-radius:14px;border:1px solid #dde0e7;font-size:16px;outline:none;font-family:inherit" inputmode="numeric">'+
+    '<button class="bigbtn" style="width:auto;padding:0 20px;margin:0" id="codeSave">島に保存</button></div></div>';
+  $('codeSave').addEventListener('click', ()=>{
+    const v=$('codeIn').value.trim(); if(!v) return;
+    state.savedCode=v; islandMode='code'; $('codeShow').textContent=v; islandRender();
+    toast('🔢 島に保存しました。画面上の島をタップして確認');
+  });
+},
+/* ---------- 設定 ---------- */
+settings(){
+  $('appBody').innerHTML =
+  '<div class="card"><div class="row" onclick="deviceInfo()"><span class="ricon" style="background:#2f7bff">📱</span><div>デバイス情報<div class="rsub">HyperOS 4.0 ・ Android 17</div></div><span class="rval">›</span></div>'+
+  '<div class="row"><span class="ricon" style="background:#30c48d">🛡️</span><div>プライバシー<div class="rsub">ポスト量子暗号化（新）</div></div><span class="rval">›</span></div>'+
+  '<div class="row"><span class="ricon" style="background:#ff7ba9">🍎</span><div>Apple連携<div class="rsub">写真・ファイル・通知の同期（新）</div></div><span class="rval">›</span></div>'+
+  '<div class="row"><span class="ricon" style="background:#ffa53d">🚀</span><div>HyperCore<div class="rsub">アプリ起動 約8.7%高速化</div></div><span class="rval">ON</span></div></div>'+
+  '<div class="card"><div class="row"><span class="ricon" style="background:#5ea2ff">📶</span><div>Wi-Fi</div>'+swHtml('wifi',state.wifi)+'</div>'+
+  '<div class="row"><span class="ricon" style="background:#ff9f0a">✈️</span><div>機内モード</div>'+swHtml('air',state.airplane)+'</div>'+
+  '<div class="row"><span class="ricon" style="background:#8e6bd8">🌙</span><div>おやすみモード</div>'+swHtml('dnd',state.dnd)+'</div></div>'+
+  '<p style="text-align:center;color:#9aa0ae;font-size:12px">HyperOS 4 体験シミュレーター（ファンメイド）</p>';
 }
 };
 window.deviceInfo=function(){
   $('appTitle').textContent='デバイス情報';
-  $('appBody').innerHTML = '<div style="text-align:center;padding:20px 0 6px"><div style="font-size:52px">📱</div><div style="font-size:22px;font-weight:800;color:#14161c;margin-top:6px">HyperOS 4.0</div><div style="color:#8a8f9c;font-size:13.5px">OS4.0.1.0.AOCNXXM（コンセプト）</div></div>'+
+  $('appBody').innerHTML =
+  '<div style="text-align:center;padding:18px 0 6px"><div style="font-size:50px">📱</div><div style="font-size:22px;font-weight:800;color:#14161c;margin-top:4px">HyperOS 4.0</div><div style="color:#8a8f9c;font-size:13px">OS4.0.1.0 ・ Android 17</div></div>'+
   '<div class="card">'+
-  '<div class="row"><div>デバイス名</div><span class="rval">あおのスマホ</span></div>'+
-  '<div class="row"><div>モデル</div><span class="rval">POCO X7 Pro（の夢）</span></div>'+
-  '<div class="row"><div>Android バージョン</div><span class="rval">17</span></div>'+
-  '<div class="row"><div>RAM</div><span class="rval">12GB + 仮想メモリ</span></div>'+
-  '<div class="row"><div>ストレージ</div><span class="rval">81GB / 128GB</span></div>'+
-  '<div class="row"><div>バッテリー</div><span class="rval">'+state.battery+'%</span></div></div>'+
-  '<button class="bigbtn" onclick="toast(\'✅ すでに最新のHyperOS 4です（妄想）\')">アップデートを確認</button>';
+  '<div class="row"><div>あおの実機：POCO X7 Pro</div><span class="rval" style="color:#30c48d;font-weight:700">第2波 対象</span></div>'+
+  '<div class="row"><div>配信時期（グローバル）</div><span class="rval">11月中旬〜</span></div>'+
+  '<div class="row"><div>あおの実機：Xiaomi Pad 6</div><span class="rval" style="color:#ff5a4e;font-weight:700">対象外の見込み</span></div>'+
+  '<div class="row"><div>アップデート容量</div><span class="rval">約8〜8.9GB</span></div></div>'+
+  '<button class="bigbtn" onclick="toast(\'📲 実機の「設定→デバイス情報」で確認してみて\')">実機でアップデートを確認する場所</button>'+
+  '<p style="text-align:center;color:#9aa0ae;font-size:12px;line-height:1.6">配信は段階的なので、対象でもまだ来てないことがあります。<br>情報源によって波の区分が少し違う場合があります。</p>';
 };
-/* ---------- calc & dialer helpers ---------- */
-window.calcKey=function(k){
-  const c=window._calc, d=$('calcDisp'); if(!d) return;
-  if(k==='C'){ c.cur='0'; c.acc=null; c.op=null; c.fresh=true; }
-  else if(k==='⌫'){ c.cur=c.cur.length>1?c.cur.slice(0,-1):'0'; }
-  else if(k==='±'){ c.cur=c.cur.startsWith('-')?c.cur.slice(1):'-'+c.cur; }
-  else if(['+','−','×','÷','%'].includes(k)){
-    if(c.acc!==null && c.op && !c.fresh){ c.cur=String(calcDo(c.acc, parseFloat(c.cur), c.op)); }
-    c.acc=parseFloat(c.cur); c.op=k; c.fresh=true;
-  }
-  else if(k==='='){ if(c.acc!==null && c.op){ c.cur=String(calcDo(c.acc, parseFloat(c.cur), c.op)); c.acc=null; c.op=null; c.fresh=true; } }
-  else { if(c.fresh || c.cur==='0'){ c.cur=k==='.'?'0.':k; c.fresh=false; } else if(c.cur.replace('-','').replace('.','').length<12){ c.cur+=k; } }
-  let out=c.cur; if(out.length>13) out=parseFloat(out).toPrecision(10);
-  d.textContent=out;
+window.featGo=function(i){
+  const f=FEATURES[i]; closeApp();
+  setTimeout(()=>{
+    if(f.go==='cc') openCC();
+    else if(f.go==='island'){ $('island').classList.add('expanded'); islandRender(); }
+    else if(f.go==='lockedit'){ lock(); setTimeout(()=>$('editorPanel').classList.add('open'),80); }
+    else if(f.go==='lockstack'){ lock(); setTimeout(()=>$('nstackList').classList.add('open'),80); }
+    else if(f.go==='wstack'){ toast('🧩 ウィジェットは上下スワイプ or ダブルタップで切替'); }
+    else if(f.go==='folder'){ $('folderPop').classList.add('open'); }
+    else launch(f.go);
+  }, 60);
 };
-function calcDo(a,b,op){ switch(op){ case '+': return a+b; case '−': return a-b; case '×': return a*b; case '÷': return b===0?'エラー':Math.round(a/b*1e10)/1e10; case '%': return a%b; } return b; }
-window.dialKey=function(k){
-  if(k==='⌫') window._dial=window._dial.slice(0,-1); else if(window._dial.length<15) window._dial+=k;
-  $('dialDisp').textContent=window._dial;
-};
-window.startCall=function(){
-  const num=window._dial||'（番号なし）';
-  $('dialWrap').classList.add('hidden');
-  $('callWrap').innerHTML='<div class="calling"><div class="cav">🐶</div><div style="font-size:20px;font-weight:700;color:#14161c">'+num+'</div><div style="color:#8a8f9c;margin-top:4px" id="callTimer">発信中…</div><button class="callbtn" style="background:#ff5a4e;margin-top:34px" onclick="endCall()">📵</button></div>';
-  let s=0; window._callIv=setInterval(()=>{ s++; const el=$('callTimer'); if(el) el.textContent='通話中 '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')+'（マロが出ました）'; },1000);
-};
-window.endCall=function(){ clearInterval(window._callIv); BUILDERS.phone(); toast('通話を終了しました'); };
+tick();
 </script>
 </body>
 </html>
