@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>iOS 27 体験シミュレーター</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html,body { height:100%; }
+  body {
+    font-family:-apple-system,"SF Pro Text","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    background:#0b0e1a radial-gradient(1200px 800px at 70% -10%, #23306b 0%, transparent 60%), radial-gradient(900px 700px at 10% 110%, #3b1d5e 0%, transparent 55%);
+    display:flex; align-items:center; justify-content:center; min-height:100dvh; overflow:hidden;
+  }
+  .phone { position:relative; width:min(400px,100vw); height:min(844px,100dvh); background:#000; border-radius:min(54px,7vw); overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 0 3px #3a3f4c, 0 0 0 6px #0c0e12; }
+  @media (max-width:480px){ .phone{ border-radius:0; box-shadow:none; } }
+  .screen { position:absolute; inset:0; overflow:hidden; background:#10131f; }
+  .wallpaper { position:absolute; inset:0; transition:filter .25s;
+    background: radial-gradient(620px 420px at 82% 6%, rgba(255,170,80,.6), transparent 60%), radial-gradient(720px 520px at 8% 34%, rgba(70,130,255,.62), transparent 60%), radial-gradient(820px 620px at 50% 102%, rgba(190,70,220,.55), transparent 60%), linear-gradient(165deg,#1c2653 0%,#0d1030 55%,#190a30 100%); }
+  /* ===== Liquid Glass (opacity driven by --glass) ===== */
+  :root { --glass:.55; }
+  .lglass { background:rgba(255,255,255,var(--glass)); backdrop-filter:blur(24px) saturate(1.7); -webkit-backdrop-filter:blur(24px) saturate(1.7); border:1px solid rgba(255,255,255,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 -6px 14px rgba(255,255,255,.12), 0 10px 28px rgba(0,0,0,.25); color:#101018; }
+  .lglass-dark { background:rgba(24,26,40,calc(var(--glass)*.9)); backdrop-filter:blur(24px) saturate(1.5); -webkit-backdrop-filter:blur(24px) saturate(1.5); border:1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 10px 28px rgba(0,0,0,.3); color:#fff; }
+  /* Dynamic Island */
+  .island { position:absolute; top:11px; left:50%; transform:translateX(-50%); z-index:165; min-width:112px; max-width:92%; background:#000; color:#fff; border-radius:21px; padding:7px 14px; display:flex; align-items:center; gap:9px; cursor:pointer; transition:all .45s cubic-bezier(.34,1.3,.4,1); box-shadow:0 6px 22px rgba(0,0,0,.5); font-size:13px; white-space:nowrap; overflow:hidden; }
+  .island.expanded { border-radius:26px; padding:14px 16px; }
+  .island .iexpand { display:none; } .island.expanded .iexpand { display:block; } .island.expanded .icompact { display:none; }
+  .island .ibtns { display:flex; gap:8px; margin-top:10px; }
+  .island .ibtns button { flex:1; padding:8px 4px; border:none; border-radius:12px; background:rgba(255,255,255,.15); color:#fff; font-size:12.5px; cursor:pointer; }
+  .island .eq { display:none; align-items:flex-end; gap:2.5px; height:14px; }
+  .island.playing .eq { display:flex; }
+  .island .eq i { width:3.5px; background:#30d158; border-radius:2px; animation:eq .7s ease-in-out infinite; }
+  .island .eq i:nth-child(2){ animation-delay:.15s; } .island .eq i:nth-child(3){ animation-delay:.3s; } .island .eq i:nth-child(4){ animation-delay:.45s; }
+  @keyframes eq { 0%,100%{ height:5px;} 50%{ height:14px;} }
+  .statusbar { position:absolute; top:0; left:0; right:0; height:44px; z-index:150; display:flex; align-items:center; justify-content:space-between; padding:8px 30px 0; color:#fff; font-size:14.5px; font-weight:600; text-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .statusbar .sicons { display:flex; align-items:center; gap:6px; font-size:12.5px; }
+  .layer { position:absolute; inset:0; display:flex; flex-direction:column; }
+  .hidden { display:none !important; }
+  /* ===== Lock ===== */
+  #lockLayer { z-index:120; align-items:center; padding-top:118px; color:#fff; }
+  .locktime { font-size:88px; font-weight:700; letter-spacing:-.015em; line-height:1; text-shadow:0 4px 30px rgba(0,0,0,.3); font-variant-numeric:tabular-nums; }
+  .lockdate { font-size:17px; font-weight:500; opacity:.95; margin-bottom:2px; }
+  .locknotifs { margin-top:40px; width:88%; display:flex; flex-direction:column; gap:9px; }
+  .notif { border-radius:24px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; }
+  .notif .nicon { width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none; }
+  .notif .ntitle { font-size:13.5px; font-weight:700; }
+  .notif .nbody { font-size:13.5px; opacity:.92; margin-top:1px; }
+  .notif .ntime { margin-left:auto; font-size:11px; opacity:.65; flex:none; }
+  .faceid { position:absolute; bottom:120px; left:0; right:0; text-align:center; font-size:14px; opacity:.9; }
+  .unlockhint { position:absolute; bottom:44px; left:0; right:0; text-align:center; font-size:13px; opacity:.85; animation:bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-6px);} }
+  .lockshortcuts { position:absolute; bottom:64px; left:0; right:0; display:flex; justify-content:space-between; padding:0 46px; }
+  .lockshortcuts .sc { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; }
+  /* ===== Home ===== */
+  #homeLayer { z-index:100; padding:60px 16px 0; }
+  .smartstack { border-radius:28px; padding:15px 18px; margin:2px 4px 18px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  .smartstack .wbig { font-size:34px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.05; }
+  .smartstack .wsub { font-size:12.5px; opacity:.75; margin-top:3px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:19px 8px; padding:0 4px; }
+  .app { display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer; }
+  .app:active .aicon { transform:scale(.87); }
+  .aicon { width:59px; height:59px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:29px; transition:transform .12s; position:relative; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 5px 14px rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.25); }
+  .app .aname { font-size:11.5px; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.55); font-weight:500; }
+  .badge { position:absolute; top:-5px; right:-5px; background:#ff3b30; color:#fff; font-size:10.5px; font-weight:700; min-width:19px; height:19px; border-radius:10px; display:flex; align-items:center; justify-content:center; padding:0 5px; }
+  .dock { position:absolute; left:12px; right:12px; bottom:24px; border-radius:30px; display:flex; justify-content:space-around; padding:9px 6px; }
+  .dock .app .aname { display:none; }
+  .homebar { position:absolute; bottom:7px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:3px; background:rgba(255,255,255,.92); z-index:160; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  /* ===== Control Center ===== */
+  #ccLayer { z-index:170; padding:64px 22px 20px; transform:translateY(-103%); transition:transform .42s cubic-bezier(.32,.9,.35,1); background:rgba(12,14,24,.25); backdrop-filter:blur(30px) saturate(1.6); -webkit-backdrop-filter:blur(30px) saturate(1.6); }
+  #ccLayer.open { transform:translateY(0); }
+  .ccgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:13px; }
+  .tile { border-radius:50%; aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:22px; cursor:pointer; transition:all .2s; }
+  .tile small { position:absolute; }
+  .tile.on { background:#0a84ff; border-color:rgba(160,210,255,.7); color:#fff; }
+  .ccglass { margin-top:16px; border-radius:26px; padding:15px 17px; }
+  .ccglass label { font-size:12.5px; font-weight:600; display:block; margin-bottom:6px; }
+  input[type=range] { width:100%; accent-color:#0a84ff; height:26px; }
+  .ccclose { margin-top:16px; text-align:center; color:rgba(255,255,255,.85); font-size:13px; cursor:pointer; }
+  /* ===== App window ===== */
+  #appLayer { z-index:130; background:#f2f2f7; transform:translateY(3%) scale(.97); opacity:0; pointer-events:none; transition:all .28s cubic-bezier(.32,.9,.35,1); }
+  #appLayer.open { transform:none; opacity:1; pointer-events:auto; }
+  .apphead { padding:56px 20px 10px; display:flex; align-items:center; gap:8px; }
+  .apphead .back { font-size:26px; color:#0a84ff; cursor:pointer; padding:0 8px; margin-left:-8px; font-weight:300; }
+  .apphead h2 { font-size:20px; font-weight:700; color:#111; }
+  .appbody { flex:1; overflow-y:auto; padding:6px 16px 34px; }
+  .card { background:#fff; border-radius:20px; overflow:hidden; margin-bottom:14px; }
+  .row { display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid #ececf1; font-size:15px; color:#111; }
+  .row:last-child { border-bottom:none; }
+  .row .ricon { width:30px; height:30px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; color:#fff; }
+  .row .rsub { font-size:12px; color:#8a8a92; margin-top:1px; }
+  .row .rval { margin-left:auto; color:#8a8a92; font-size:14px; text-align:right; }
+  .switch { margin-left:auto; width:50px; height:30px; border-radius:15px; background:#d9d9de; position:relative; cursor:pointer; transition:background .2s; flex:none; }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .2s; }
+  .switch.on { background:#30d158; } .switch.on::after { left:22px; }
+  .bigbtn { display:block; width:100%; padding:14px; border:none; border-radius:14px; background:#0a84ff; color:#fff; font-size:16px; font-weight:600; cursor:pointer; margin-bottom:10px; }
+  .bigbtn:active { opacity:.8; } .bigbtn.sub { background:#e9e9ee; color:#111; }
+  .feat { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #ececf1; align-items:flex-start; }
+  .feat:last-child { border-bottom:none; }
+  .feat .ficon { width:42px; height:42px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:21px; flex:none; }
+  .feat .ftitle { font-size:15px; font-weight:700; color:#111; }
+  .feat .fdesc { font-size:12.5px; color:#6d6d75; margin-top:2px; line-height:1.55; }
+  .feat button { margin-left:auto; flex:none; padding:8px 13px; border:none; border-radius:16px; background:#0a84ff; color:#fff; font-size:12.5px; font-weight:600; cursor:pointer; align-self:center; }
+  /* Siri */
+  .siri-orb { width:92px; height:92px; border-radius:50%; margin:14px auto; background:conic-gradient(from 0deg,#ff5f8f,#ffa53d,#30d158,#0a84ff,#bf5af2,#ff5f8f); filter:blur(1px) saturate(1.4); animation:orb 5s linear infinite; box-shadow:0 0 44px rgba(150,90,255,.55); position:relative; }
+  .siri-orb::after { content:""; position:absolute; inset:9px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(255,255,255,.05) 60%); }
+  @keyframes orb { to { transform:rotate(360deg); } }
+  .chatbox { display:flex; flex-direction:column; gap:9px; padding-bottom:10px; }
+  .msg { max-width:78%; padding:10px 13px; border-radius:19px; font-size:14.5px; line-height:1.5; }
+  .msg.them { background:#e9e9ee; align-self:flex-start; border-bottom-left-radius:6px; color:#111; }
+  .msg.me { background:#0a84ff; color:#fff; align-self:flex-end; border-bottom-right-radius:6px; }
+  .msg .mini { display:block; margin-top:8px; border-radius:12px; padding:9px 11px; background:rgba(255,255,255,.75); color:#111; font-size:13px; }
+  .chatinput { display:flex; gap:8px; }
+  .chatinput input { flex:1; padding:12px 15px; border-radius:22px; border:1px solid #d9d9de; font-size:15px; outline:none; font-family:inherit; background:#fff; }
+  .chatinput button { padding:0 17px; border:none; border-radius:22px; background:#0a84ff; color:#fff; font-weight:600; cursor:pointer; }
+  .chips { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:10px; }
+  .chips button { padding:8px 12px; border-radius:16px; border:1px solid #d9d9de; background:#fff; font-size:12.5px; cursor:pointer; color:#0a84ff; }
+  /* photos demo */
+  .photoframe { border-radius:18px; overflow:hidden; position:relative; background:linear-gradient(160deg,#ffb35c,#ff6a88 55%,#7a3fd1); aspect-ratio:4/3; }
+  .photoframe .scene { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:88px; transition:transform .6s cubic-bezier(.32,.9,.35,1); text-shadow:0 10px 30px rgba(0,0,0,.3); }
+  .photoframe .ext { position:absolute; inset:0; border:3px dashed rgba(255,255,255,.85); border-radius:8px; margin:12px; opacity:0; transition:opacity .4s; pointer-events:none; }
+  .racebar { margin:10px 0; }
+  .racebar .rlabel { display:flex; justify-content:space-between; font-size:13px; color:#333; margin-bottom:5px; }
+  .racebar .rtrack { height:12px; background:#e9e9ee; border-radius:6px; overflow:hidden; }
+  .racebar .rfill { height:100%; width:0%; border-radius:6px; }
+  .toast { position:absolute; left:50%; bottom:112px; transform:translateX(-50%) translateY(20px); background:rgba(20,20,26,.93); color:#fff; padding:10px 18px; border-radius:20px; font-size:13.5px; z-index:190; opacity:0; pointer-events:none; transition:all .3s; white-space:nowrap; max-width:92%; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .sidebtn { position:absolute; right:-7px; top:180px; width:4px; height:96px; background:#3a3f4c; border-radius:2px; cursor:pointer; z-index:210; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+    <div class="wallpaper" id="wallpaper"></div>
+
+    <div class="statusbar" id="statusbar">
+      <span id="sbTime">--:--</span>
+      <span class="sicons"><span>5G</span><span>📶</span><span>🔋 82%</span></span>
+    </div>
+
+    <div class="island" id="island">
+      <span class="icompact" style="display:flex;align-items:center;gap:9px"><span>⚫</span><span id="islandText">Dynamic Island</span>
+      <span class="eq"><i></i><i></i><i></i><i></i></span></span>
+      <span class="iexpand" id="islandExpand"></span>
+    </div>
+
+    <!-- Lock -->
+    <div class="layer" id="lockLayer">
+      <div class="lockdate" id="lockDate">--</div>
+      <div class="locktime" id="lockTime">--:--</div>
+      <div class="locknotifs">
+        <div class="notif lglass-dark"><div class="nicon" style="background:#ff5f8f">💬</div><div><div class="ntitle">メッセージ ・ 瑛心</div><div class="nbody">iOS 27入れた？Siriが別人らしいよ</div></div><span class="ntime">今</span></div>
+        <div class="notif lglass-dark"><div class="nicon" style="background:#0a84ff">⬆️</div><div><div class="ntitle">ソフトウェアアップデート</div><div class="nbody">iOS 27.0 のインストールが完了しました</div></div><span class="ntime">5分前</span></div>
+      </div>
+      <div class="faceid">🙂 Face ID</div>
+      <div class="lockshortcuts"><div class="sc lglass-dark">🔦</div><div class="sc lglass-dark">📷</div></div>
+      <div class="unlockhint">⬆ タップ or 上スワイプで開く</div>
+    </div>
+
+    <!-- Home -->
+    <div class="layer hidden" id="homeLayer">
+      <div class="smartstack lglass" id="smartStack">
+        <div><div class="wbig" id="wTime">--:--</div><div class="wsub" id="wDate">--</div></div>
+        <div style="text-align:right"><div style="font-size:26px">☀️ 14°</div><div class="wsub">広島市 ・ 晴れ</div></div>
+      </div>
+      <div class="grid" id="appGrid"></div>
+      <div class="dock lglass" id="dock"></div>
+    </div>
+
+    <!-- App -->
+    <div class="layer" id="appLayer">
+      <div class="apphead"><span class="back" id="appBack">‹</span><h2 id="appTitle">アプリ</h2></div>
+      <div class="appbody" id="appBody"></div>
+    </div>
+
+    <!-- Control Center -->
+    <div class="layer" id="ccLayer">
+      <div style="color:#fff;font-size:13px;opacity:.9;margin-bottom:12px">💧 Liquid Glass コントロールセンター（iOS 27で透明度が調整可能に）</div>
+      <div class="ccgrid" id="ccGrid"></div>
+      <div class="ccglass lglass"><label>💧 Liquid Glass の透明度（iOS 27の新設定）</label><input type="range" id="glassRange" min="8" max="92" value="55"></div>
+      <div class="ccglass lglass"><label>🔆 明るさ</label><input type="range" id="brightRange" min="35" max="100" value="100"></div>
+      <div class="ccclose" id="ccClose">タップで閉じる</div>
+    </div>
+
+    <div class="homebar" id="homeBar"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="sidebtn" id="powerBtn"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const days = ['日','月','火','水','木','金','土'];
+const state = { playing:false, prog:0 };
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2400); }
+function tick(){
+  const d=new Date(), hh=String(d.getHours()).padStart(2,'0'), mm=String(d.getMinutes()).padStart(2,'0');
+  $('sbTime').textContent=hh+':'+mm; $('lockTime').textContent=hh+':'+mm;
+  const wt=$('wTime'); if(wt) wt.textContent=hh+':'+mm;
+  const ds=(d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）';
+  $('lockDate').textContent=ds; const wd=$('wDate'); if(wd) wd.textContent=ds;
+}
+setInterval(tick,1000); tick();
+
+/* ===== Island ===== */
+let islandMode='idle';
+function islandRender(){
+  const isl=$('island'), txt=$('islandText'), ex=$('islandExpand');
+  isl.classList.toggle('playing', islandMode==='music' && state.playing);
+  txt.textContent = islandMode==='music' ? '🎵 夜に駆ける（気分）' : islandMode==='airdrop' ? '📤 AirDrop 転送中…' : 'Dynamic Island';
+  if(isl.classList.contains('expanded')){
+    if(islandMode==='music') ex.innerHTML='<div>🎵 夜に駆ける（気分）</div><div class="ibtns"><button onclick="islandAct(\'mplay\')">'+(state.playing?'⏸ 一時停止':'▶ 再生')+'</button><button onclick="islandAct(\'mnext\')">⏭ 次へ</button></div>';
+    else if(islandMode==='airdrop') ex.innerHTML='<div>📤 AirDrop：写真を送信中</div><div style="font-size:12px;opacity:.8;margin-top:3px">iOS 27では転送が最大80%高速化＋進捗インジケーター表示</div>';
+    else ex.innerHTML='<div>✨ Dynamic Island</div><div style="font-size:12px;opacity:.8;margin-top:3px">音楽やAirDropの状態がここに出ます</div><div class="ibtns"><button onclick="islandAct(\'demo_music\')">🎵 音楽</button><button onclick="islandAct(\'demo_air\')">📤 AirDrop</button></div>';
+  }
+}
+window.islandAct=function(a){
+  if(a==='demo_music'){ islandMode='music'; state.playing=true; }
+  if(a==='demo_air'){ islandMode='airdrop'; setTimeout(()=>{ if(islandMode==='airdrop'){ islandMode='idle'; $('island').classList.remove('expanded'); islandRender(); toast('📤 AirDrop完了（爆速）'); } },3200); }
+  if(a==='mplay'){ state.playing=!state.playing; }
+  if(a==='mnext'){ toast('⏭ 次の曲へ（気分）'); }
+  islandRender();
+};
+$('island').addEventListener('click', e=>{ if(e.target.tagName==='BUTTON') return; $('island').classList.toggle('expanded'); islandRender(); });
+
+/* ===== Lock ===== */
+let locked=true;
+function unlock(){ locked=false; $('lockLayer').classList.add('hidden'); $('homeLayer').classList.remove('hidden'); }
+function lock(){ locked=true; closeCC(); closeApp(); $('homeLayer').classList.add('hidden'); $('lockLayer').classList.remove('hidden'); $('island').classList.remove('expanded'); }
+$('lockLayer').addEventListener('click', e=>{ if(e.target.closest('.sc')) return; unlock(); });
+let ty=null;
+$('lockLayer').addEventListener('touchstart', e=>{ ty=e.touches[0].clientY; }, {passive:true});
+$('lockLayer').addEventListener('touchend', e=>{ if(ty!==null && ty-e.changedTouches[0].clientY>40) unlock(); ty=null; }, {passive:true});
+$('powerBtn').addEventListener('click', ()=>{ locked?unlock():lock(); });
+document.querySelectorAll('.lockshortcuts .sc').forEach(s=>s.addEventListener('click', e=>{ e.stopPropagation(); toast('ロック中は使えません（雰囲気）'); }));
+
+/* ===== Home apps ===== */
+const APPS = [
+  {id:'whatsnew', name:'新機能', icon:'✨', bg:'linear-gradient(145deg,#64d2ff,#0a84ff)'},
+  {id:'siri', name:'Siri AI', icon:'🌀', bg:'conic-gradient(from 40deg,#ff5f8f,#ffa53d,#30d158,#0a84ff,#bf5af2,#ff5f8f)'},
+  {id:'photos', name:'写真', icon:'🌈', bg:'linear-gradient(145deg,#ffffff,#e8e8f2)'},
+  {id:'speed', name:'高速化', icon:'🚀', bg:'linear-gradient(145deg,#ffd60a,#ff9f0a)'},
+  {id:'safari', name:'Safari', icon:'🧭', bg:'linear-gradient(145deg,#ffffff,#d8e9ff)'},
+  {id:'pass', name:'パスワード', icon:'🔑', bg:'linear-gradient(145deg,#48484a,#1c1c1e)'},
+  {id:'music', name:'ミュージック', icon:'🎵', bg:'linear-gradient(145deg,#fc5c7d,#e8324f)'},
+  {id:'settings', name:'設定', icon:'⚙️', bg:'linear-gradient(145deg,#d1d1d6,#8e8e93)'},
+];
+const grid=$('appGrid');
+APPS.forEach(a=>{
+  const d=document.createElement('div'); d.className='app';
+  d.innerHTML='<div class="aicon" style="background:'+a.bg+'">'+a.icon+'</div><div class="aname">'+a.name+'</div>';
+  d.addEventListener('click', ()=>launch(a.id)); grid.appendChild(d);
+});
+const dock=$('dock');
+['siri','safari','music','settings'].forEach(id=>{ const a=APPS.find(x=>x.id===id);
+  const d=document.createElement('div'); d.className='app';
+  d.innerHTML='<div class="aicon" style="background:'+a.bg+'">'+a.icon+'</div><div class="aname">'+a.name+'</div>';
+  d.addEventListener('click', ()=>launch(id)); dock.appendChild(d);
+});
+$('smartStack').addEventListener('click', ()=>launch('whatsnew'));
+
+/* ===== Control Center ===== */
+const TILES = [ {id:'air',icon:'✈️'}, {id:'wifi',icon:'📶'}, {id:'bt',icon:'🔷'}, {id:'dnd',icon:'🌙'}, {id:'flash',icon:'🔦'}, {id:'rot',icon:'🔄'}, {id:'rec',icon:'⏺️'}, {id:'siriT',icon:'🌀'} ];
+const ccGrid=$('ccGrid'); const tileState={wifi:true,bt:true,rot:true};
+TILES.forEach(t=>{
+  const el=document.createElement('div'); el.className='tile lglass'; el.id='tile_'+t.id; el.textContent=t.icon;
+  if(tileState[t.id]) el.classList.add('on');
+  el.addEventListener('click', ()=>{
+    if(t.id==='siriT'){ closeCC(); launch('siri'); return; }
+    if(t.id==='rec'){ toast('⏺️ 画面収録はコンセプト版では未実装です'); return; }
+    tileState[t.id]=!tileState[t.id]; el.classList.toggle('on', tileState[t.id]);
+  });
+  ccGrid.appendChild(el);
+});
+let ccOpen=false;
+function openCC(){ ccOpen=true; $('ccLayer').classList.add('open'); }
+function closeCC(){ ccOpen=false; $('ccLayer').classList.remove('open'); }
+$('statusbar').addEventListener('click', ()=>{ if(!locked) ccOpen?closeCC():openCC(); });
+$('ccClose').addEventListener('click', closeCC);
+$('glassRange').addEventListener('input', e=>{ document.documentElement.style.setProperty('--glass', e.target.value/100); });
+$('brightRange').addEventListener('input', e=>{ $('wallpaper').style.filter='brightness('+(e.target.value/100)+')'; });
+
+/* ===== App framework ===== */
+function launch(id){
+  state.currentApp=id;
+  const a=APPS.find(x=>x.id===id);
+  $('appTitle').textContent=a?a.name:id;
+  $('appLayer').classList.add('open');
+  if(BUILDERS[id]) BUILDERS[id]();
+}
+function closeApp(){ $('appLayer').classList.remove('open'); state.currentApp=null; }
+$('appBack').addEventListener('click', closeApp);
+$('homeBar').addEventListener('click', ()=>{ if(ccOpen){ closeCC(); return; } if(state.currentApp) closeApp(); });
+window.swHtml=function(on){ return '<div class="switch'+(on?' on':'')+'" onclick="this.classList.toggle(\'on\')"></div>'; };
+islandRender();
+</script>
+<script>
+const FEATURES = [
+  {icon:'🌀', c:'#bf5af2', t:'Siri AI', d:'生まれ変わったSiri。会話の文脈を理解し、メールや写真の内容を踏まえて答えたり、アプリをまたいで操作。専用アプリも新登場。日本語は10月からベータ。', go:'siri', btn:'話す'},
+  {icon:'💧', c:'#0a84ff', t:'Liquid Glass の透明度スライダー', d:'iOS 26で賛否あった透明デザインを、自分好みに調整可能に。読みやすさも改善。', go:'cc', btn:'調整する'},
+  {icon:'🚀', c:'#ff9f0a', t:'日常操作の高速化', d:'アプリ起動 最大30%高速化、写真の反映 最大70%短縮、AirDrop 最大80%高速化（Apple公表）。', go:'speed', btn:'比べる'},
+  {icon:'🖼️', c:'#30d158', t:'写真：Extend / 空間リフレーム', d:'AIで写真の周囲を生成して画角を拡張。奥行き情報を使って撮影後に構図や視点も変えられる。', go:'photos', btn:'試す'},
+  {icon:'🧭', c:'#64d2ff', t:'Safari の進化', d:'タブの自動整理と、商品の価格変動アラート。', go:'safari', btn:'開く'},
+  {icon:'🔑', c:'#48484a', t:'パスワードの一括修正', d:'弱い・漏洩したパスワードをワンタップで修正できるように。', go:'pass', btn:'試す'},
+  {icon:'🎧', c:'#ff5f8f', t:'AirPods カスタムEQ', d:'低音・中音・高音を自分好みに調整可能に。', go:'settings', btn:'詳細'},
+];
+const BUILDERS = {
+/* ---------- 新機能 ---------- */
+whatsnew(){
+  $('appBody').innerHTML =
+    '<div class="card" style="background:linear-gradient(150deg,#0a84ff,#bf5af2);color:#fff;padding:20px 18px"><div style="font-size:22px;font-weight:800">iOS 27 へようこそ</div><div style="font-size:13.5px;opacity:.92;margin-top:5px;line-height:1.65">2026年9月14日リリース。これは Siri AI まで含めた「完成版」の体験シミュレーターです（実機のiPhone 14では Siri AI は使えません。詳細は設定→情報）。</div></div>'
+    + '<div class="card">' + FEATURES.map((f,i)=>'<div class="feat"><div class="ficon" style="background:'+f.c+'22">'+f.icon+'</div><div style="flex:1"><div class="ftitle">'+f.t+'</div><div class="fdesc">'+f.d+'</div></div><button onclick="featGo('+i+')">'+f.btn+'</button></div>').join('') + '</div>'
+    + '<p style="text-align:center;color:#8a8a92;font-size:12px">出典：Apple公式 iOS 27 ページ等の紹介内容をもとに再構成</p>';
+},
+/* ---------- Siri AI ---------- */
+siri(){
+  $('appBody').innerHTML =
+    '<div class="siri-orb"></div><div style="text-align:center;font-weight:700;color:#111">Siri AI</div>'+
+    '<div style="text-align:center;color:#8a8a92;font-size:12.5px;margin-bottom:12px">パーソナルコンテキスト対応 ・ 日本語ベータ</div>'+
+    '<div class="chips">'+['明日の予定は？','マロの写真見せて','講座の持ち物は？','おやすみモードにして'].map(q=>'<button onclick="siriAsk(\''+q+'\')">'+q+'</button>').join('')+'</div>'+
+    '<div class="chatbox" id="siriBox"><div class="msg them">こんにちは、あお。iOS 27の新しいSiriです。あなたの予定や写真のことも踏まえて答えられます。</div></div>'+
+    '<div class="chatinput"><input id="siriIn" placeholder="Siriに話しかける" autocomplete="off"><button id="siriSend">送信</button></div>';
+  const send=()=>{ const v=$('siriIn').value.trim(); if(!v) return; $('siriIn').value=''; siriAsk(v, true); };
+  $('siriSend').addEventListener('click', send);
+  $('siriIn').addEventListener('keydown', e=>{ if(e.key==='Enter') send(); });
+},
+/* ---------- 写真 ---------- */
+photos(){
+  $('appBody').innerHTML =
+    '<div class="photoframe" id="pframe"><div class="scene" id="pscene">🐶🌅</div><div class="ext" id="pext"></div></div>'+
+    '<div style="display:flex;gap:9px;margin-top:14px">'+
+    '<button class="bigbtn" id="extendBtn" style="margin:0">🖼️ Extend（画角を広げる）</button>'+
+    '<button class="bigbtn sub" id="reframeBtn" style="margin:0">🎥 空間リフレーム</button></div>'+
+    '<div class="card" style="margin-top:14px;padding:15px 16px"><div style="font-weight:700;color:#111">AI処理について</div><div style="font-size:13px;color:#6d6d75;line-height:1.65;margin-top:4px">生成は Private Cloud Compute で処理され、個人データは保存・共有されません。生成画像にはAI生成を示す非可視ウォーターマーク「SynthID」が付きます。</div></div>';
+  let ext=false, rf=0;
+  $('extendBtn').addEventListener('click', ()=>{ ext=!ext;
+    $('pscene').style.transform = ext ? 'scale(0.72)' : '';
+    $('pext').style.opacity = ext ? 1 : 0;
+    $('extendBtn').textContent = ext ? '↩️ 元に戻す' : '🖼️ Extend（画角を広げる）';
+    if(ext) toast('🖼️ AIが周囲を生成して画角を拡張しました');
+  });
+  $('reframeBtn').addEventListener('click', ()=>{ rf=(rf+1)%3;
+    const t=['','translateX(-26px) scale(1.15)','translateX(26px) scale(1.15)'][rf];
+    $('pscene').style.transform=t;
+    toast(['🎥 視点を少し右へ','🎥 視点を少し左へ','🎥 視点を元に戻しました'][rf]);
+  });
+},
+/* ---------- 高速化 ---------- */
+speed(){
+  $('appBody').innerHTML =
+    '<div class="card" style="padding:17px 16px"><div style="font-weight:700;color:#111">🚀 アプリ起動速度（30アプリ）</div><div id="race1"></div>'+
+    '<button class="bigbtn" id="raceBtn" style="margin-top:8px">レース開始</button>'+
+    '<div style="font-size:12.5px;color:#8a8a92;line-height:1.6">Apple公表：iOS 27はアプリ起動 最大30%高速化、写真のライブラリ反映 最大70%短縮、AirDrop転送 最大80%高速化。</div></div>'+
+    '<div class="card" style="padding:17px 16px"><div style="font-weight:700;color:#111">📤 AirDrop 転送（写真50枚）</div><div id="race2"></div></div>';
+  const bar=(label,color)=>'<div class="racebar"><div class="rlabel"><span>'+label+'</span><span class="rt">—</span></div><div class="rtrack"><div class="rfill" style="background:'+color+'"></div></div></div>';
+  $('race1').innerHTML = bar('iOS 26','#8e8e93') + bar('iOS 27','#0a84ff');
+  $('race2').innerHTML = bar('iOS 26','#8e8e93') + bar('iOS 27','#30d158');
+  function race(wrap, t26, t27, unit){
+    const fills=wrap.querySelectorAll('.rfill'), labels=wrap.querySelectorAll('.rt');
+    const t0=performance.now();
+    (function step(){ const e=(performance.now()-t0)/1000;
+      fills[0].style.width=Math.min(100, e/t26*100)+'%'; fills[1].style.width=Math.min(100, e/t27*100)+'%';
+      labels[0].textContent=(Math.min(e,t26)).toFixed(1)+unit; labels[1].textContent=(Math.min(e,t27)).toFixed(1)+unit;
+      if(e<Math.max(t26,t27)) requestAnimationFrame(step); else toast('🏁 iOS 27 の勝ち');
+    })();
+  }
+  $('raceBtn').addEventListener('click', ()=>{ race($('race1'), 4.0, 2.8, '秒'); race($('race2'), 5.0, 1.0, '秒'); });
+},
+/* ---------- Safari ---------- */
+safari(){
+  $('appBody').innerHTML =
+    '<div class="card" style="padding:16px"><div style="font-weight:700;color:#111">🧭 タブ（自動整理 前）</div>'+
+    ['メルカリ - キーボード','環太 入試対策講座','Redmi Buds 8 Lite - Amazon','天気 広島','YouTube','X','レシピ','ニュース'].map(t=>'<div style="padding:8px 2px;border-bottom:1px solid #f0f0f4;font-size:14px;color:#333">🌐 '+t+'</div>').join('')+
+    '<button class="bigbtn" id="orgBtn" style="margin-top:12px">✨ タブを自動整理</button><div id="orgResult"></div></div>'+
+    '<div class="card" style="padding:16px"><div style="font-weight:700;color:#111">🏷️ 価格アラート</div><div style="font-size:14px;color:#333;margin-top:6px;line-height:1.6">Redmi Buds 8 Lite<br><span style="color:#ff3b30;font-weight:700">¥3,680 → ¥2,780（-24%）</span><br><span style="font-size:12.5px;color:#8a8a92">ウォッチ中の商品が値下がりしました（セールは12/7まで）</span></div></div>';
+  $('orgBtn').addEventListener('click', ()=>{
+    $('orgResult').innerHTML='<div style="margin-top:10px;font-size:14px;color:#333;line-height:1.9">🛒 買い物（3）<br>🏫 学校・受験（2）<br>🎬 エンタメ（2）<br>📰 その他（1）</div>';
+    toast('🧭 8個のタブを4グループに整理しました');
+  });
+},
+/* ---------- パスワード ---------- */
+pass(){
+  $('appBody').innerHTML =
+    '<div class="card"><div class="row"><span class="ricon" style="background:#ff9f0a">⚠️</span><div>aoaoaokun1015<div class="rsub">弱いパスワードです</div></div><button class="bigbtn" style="width:auto;padding:8px 14px;margin:0" onclick="fixPass(this)">ワンタップで修正</button></div>'+
+    '<div class="row"><span class="ricon" style="background:#ff453a">🚨</span><div>使い回し 3件<div class="rsub">別のサイトと同じパスワード</div></div><button class="bigbtn" style="width:auto;padding:8px 14px;margin:0" onclick="fixPass(this)">ワンタップで修正</button></div>'+
+    '<div class="row"><span class="ricon" style="background:#30d158">✅</span><div>その他の 42件<div class="rsub">問題ありません</div></div></div></div>'+
+    '<p style="text-align:center;color:#8a8a92;font-size:12px">iOS 27：セキュリティ上の問題があるパスワードをワンタップで修正可能に</p>';
+},
+/* ---------- ミュージック ---------- */
+music(){
+  $('appBody').innerHTML = '<div style="text-align:center;padding-top:10px"><div style="font-size:80px">🎧</div>'+
+    '<div style="font-size:18px;font-weight:700;color:#111;margin-top:8px">夜に駆ける（気分）</div><div style="color:#8a8a92;font-size:13.5px;margin-top:3px">再生すると Dynamic Island と連動します</div></div>'+
+    '<div class="mctrl" style="display:flex;justify-content:center;align-items:center;gap:30px;font-size:26px;margin-top:22px"><span>⏮️</span><button id="playBtn" style="width:62px;height:62px;border-radius:50%;background:#0a84ff;color:#fff;font-size:25px;border:none;cursor:pointer">'+(state.playing?'⏸️':'▶️')+'</button><span>⏭️</span></div>'+
+    '<div class="card" style="margin-top:20px;padding:15px 16px"><div style="font-weight:700;color:#111">🎧 AirPods カスタムEQ（iOS 27 新機能）</div>'+
+    '<label style="font-size:13px;color:#6d6d75;display:block;margin-top:10px">低音</label><input type="range" value="60">'+
+    '<label style="font-size:13px;color:#6d6d75;display:block">中音</label><input type="range" value="50">'+
+    '<label style="font-size:13px;color:#6d6d75;display:block">高音</label><input type="range" value="55"></div>';
+  $('playBtn').addEventListener('click', ()=>{ state.playing=!state.playing; islandMode='music';
+    $('playBtn').textContent=state.playing?'⏸️':'▶️'; islandRender(); });
+},
+/* ---------- 設定 ---------- */
+settings(){
+  $('appBody').innerHTML =
+  '<div class="card"><div class="row" onclick="deviceInfo()"><span class="ricon" style="background:#0a84ff">ℹ️</span><div>一般 ＞ 情報<div class="rsub">iOS 27.0 ・ iPhone 14</div></div><span class="rval">›</span></div>'+
+  '<div class="row"><span class="ricon" style="background:#bf5af2">💧</span><div>Liquid Glass<div class="rsub">透明度スライダー</div></div><span class="rval"><input type="range" id="setGlass" min="8" max="92" value="55" style="width:110px"></span></div>'+
+  '<div class="row"><span class="ricon" style="background:#ff9f0a">🔋</span><div>バッテリー<div class="rsub">新しいバッテリーアイコン（iOS 27）</div></div><span class="rval">82%</span></div></div>'+
+  '<div class="card"><div class="row"><span class="ricon" style="background:#0a84ff">📶</span><div>Wi-Fi</div>'+swHtml(true)+'</div>'+
+  '<div class="row"><span class="ricon" style="background:#ff9f0a">✈️</span><div>機内モード</div>'+swHtml(false)+'</div>'+
+  '<div class="row"><span class="ricon" style="background:#5856d6">🌙</span><div>おやすみモード</div>'+swHtml(false)+'</div></div>'+
+  '<p style="text-align:center;color:#8a8a92;font-size:12px">iOS 27 体験シミュレーター（ファンメイド）</p>';
+  $('setGlass').addEventListener('input', e=>{ document.documentElement.style.setProperty('--glass', e.target.value/100); $('glassRange').value=e.target.value; });
+}
+};
+window.fixPass=function(btn){ btn.textContent='✅ 修正済み'; btn.style.background='#30d158'; btn.disabled=true; toast('🔑 強力なパスワードに自動で変更しました'); };
+window.deviceInfo=function(){
+  $('appTitle').textContent='情報';
+  $('appBody').innerHTML =
+  '<div style="text-align:center;padding:16px 0 6px"><div style="font-size:50px">📱</div><div style="font-size:22px;font-weight:800;color:#111;margin-top:4px">iOS 27.0</div><div style="color:#8a8a92;font-size:13px">2026年9月14日リリース</div></div>'+
+  '<div class="card">'+
+  '<div class="row"><div>あおの実機：iPhone 14</div><span class="rval" style="color:#30d158;font-weight:700">iOS 27 対応</span></div>'+
+  '<div class="row"><div>Siri AI / Apple Intelligence</div><span class="rval" style="color:#ff3b30;font-weight:700">非対応</span></div>'+
+  '<div class="row"><div>理由</div><span class="rval">15 Pro以降が必要</span></div>'+
+  '<div class="row"><div>このシミュレーター</div><span class="rval" style="color:#0a84ff;font-weight:700">Siri AI入り完成版</span></div></div>'+
+  '<p style="text-align:center;color:#8a8a92;font-size:12px;line-height:1.7">iOS 27自体は iPhone 11 以降ぜんぶ対応。<br>だからこのシミュレーターでは、実機では体験できない<br>Siri AIまで含めて「完成されたiOS 27」を再現しています。</p>';
+};
+/* ---------- Siri brain ---------- */
+window.siriAsk=function(q, fromInput){
+  const box=$('siriBox'); if(!box) return;
+  box.insertAdjacentHTML('beforeend','<div class="msg me"></div>'); box.lastChild.textContent=q;
+  let ans;
+  if(q.includes('予定') || q.includes('明日')) ans='明日12月5日（土）は、どてらが9:00〜12:00。そのあと14:00から環太平洋大学広島高校の入試対策講座です。13:40到着が目標なので、12:40の出発をおすすめします。<span class="mini">📅 カレンダーと連携して回答しています（パーソナルコンテキスト）</span>';
+  else if(q.includes('写真') || q.includes('マロ')) ans='マロの写真ですね。最近のものはこちらです。<span class="mini">🐶 マロ ・ 今日 15:24 ・ 広島市</span>アルバム「ペット」には他にも128枚あります。';
+  else if(q.includes('持ち物') || q.includes('講座')) ans='入試対策講座の持ち物は、上履き・靴袋・筆記用具です。駐車場はないので交通機関での来場が案内されています。<span class="mini">📧 申込完了メールから抽出しました</span>';
+  else if(q.includes('おやすみ')) ans='おやすみモードをオンにしました。明日の講座に備えて、ゆっくり休んでください。';
+  else ans='（Siri AI のデモ）「'+q+'」ですね。完成版のSiri AIは、会話の文脈を保ったまま、メール・写真・カレンダーを横断して答えたり、アプリを操作したりできます。上のチップの質問も試してみてください。';
+  setTimeout(()=>{ if(state.currentApp!=='siri') return; box.insertAdjacentHTML('beforeend','<div class="msg them"></div>'); box.lastChild.innerHTML=ans; $('appBody').scrollTop=1e6; }, 700);
+  $('appBody').scrollTop=1e6;
+};
+window.featGo=function(i){
+  const f=FEATURES[i]; closeApp();
+  setTimeout(()=>{ if(f.go==='cc') openCC(); else launch(f.go); }, 60);
+};
+</script>
+</body>
+</html>
