@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>勉強記録</title>
+    <style>
+      :root {
+        --bg: #0b0e1a;
+        --bg-2: #131830;
+        --glass: rgba(255, 255, 255, 0.07);
+        --glass-strong: rgba(255, 255, 255, 0.12);
+        --stroke: rgba(255, 255, 255, 0.14);
+        --text: #f2f4ff;
+        --muted: #9aa3c7;
+        --accent: #6ea8ff;
+        --accent-2: #b18cff;
+        --good: #4ade80;
+        --warn: #fbbf24;
+        --danger: #f87171;
+        --radius: 20px;
+        --subject-kokugo: #f472b6;
+        --subject-sugaku: #60a5fa;
+        --subject-eigo: #facc15;
+        --subject-rika: #4ade80;
+        --subject-shakai: #fb923c;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(120% 60% at 85% -10%, rgba(110, 168, 255, 0.28), transparent 60%),
+          radial-gradient(100% 55% at -10% 30%, rgba(177, 140, 255, 0.22), transparent 55%),
+          linear-gradient(180deg, var(--bg-2), var(--bg) 40%);
+        background-attachment: fixed;
+        min-height: 100vh;
+        padding: 20px 16px calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+      .wrap { max-width: 560px; margin: 0 auto; }
+      h1 { font-size: 1.55rem; margin: 4px 2px 2px; letter-spacing: 0.02em; }
+      .today-line { color: var(--muted); font-size: 0.92rem; margin: 0 2px 16px; }
+
+      .glass {
+        background: linear-gradient(160deg, var(--glass-strong), var(--glass));
+        border: 1px solid var(--stroke);
+        border-radius: var(--radius);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(14px) saturate(1.4);
+        -webkit-backdrop-filter: blur(14px) saturate(1.4);
+      }
+      .card { padding: 18px; margin-bottom: 14px; }
+      .card h2 { font-size: 0.95rem; margin: 0 0 12px; color: var(--muted); font-weight: 700; letter-spacing: 0.06em; }
+
+      /* 今日のサマリー */
+      .today-total { display: flex; align-items: baseline; gap: 8px; }
+      .today-total .num { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+      .today-total .unit { color: var(--muted); font-size: 1rem; }
+      .goal-bar { height: 10px; border-radius: 999px; background: rgba(127, 140, 190, 0.25); overflow: hidden; margin: 14px 0 10px; }
+      .goal-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.4s ease; }
+      .goal-msg { font-size: 1rem; line-height: 1.55; margin: 0; }
+      .goal-msg.done { color: var(--good); font-weight: 700; }
+      .goal-msg.over { color: var(--warn); font-weight: 700; }
+      .stats-row { display: flex; gap: 10px; margin-top: 14px; }
+      .stat { flex: 1; text-align: center; background: var(--glass); border: 1px solid var(--stroke); border-radius: 14px; padding: 10px 4px; }
+      .stat .v { font-size: 1.35rem; font-weight: 800; }
+      .stat .l { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+      /* 記録フォーム */
+      .subjects { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        flex: 1 1 30%;
+        border: 1px solid var(--stroke);
+        background: var(--glass);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 10px 6px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 3rem;
+      }
+      .chip[aria-pressed="true"] { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent; }
+      .minutes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .min-btn {
+        flex: 1 1 16%;
+        border: 1px solid var(--stroke);
+        background: var(--glass);
+        color: var(--text);
+        border-radius: 14px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 3rem;
+      }
+      .min-btn[aria-pressed="true"] { background: var(--glass-strong); outline: 2px solid var(--accent); outline-offset: -2px; }
+      .custom-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+      .custom-row input[type="number"] {
+        width: 110px; font-size: 1.1rem; padding: 10px 12px;
+        border-radius: 12px; border: 1px solid var(--stroke);
+        background: var(--glass); color: var(--text);
+      }
+      .custom-row .unit-label { color: var(--muted); }
+      .memo-input {
+        width: 100%; margin-top: 12px; font-size: 1rem; padding: 10px 12px;
+        border-radius: 12px; border: 1px solid var(--stroke);
+        background: var(--glass); color: var(--text);
+      }
+      .date-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; color: var(--muted); font-size: 0.9rem; }
+      .date-row input[type="date"] {
+        font-size: 1rem; padding: 8px 10px; border-radius: 12px;
+        border: 1px solid var(--stroke); background: var(--glass); color: var(--text);
+      }
+      .big-20 {
+        width: 100%; margin-top: 16px; border: none; cursor: pointer;
+        border-radius: 16px; padding: 16px;
+        font-size: 1.2rem; font-weight: 800; color: #fff;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        box-shadow: 0 8px 22px rgba(80, 110, 255, 0.35);
+        min-height: 3.6rem;
+      }
+      .big-20:active { transform: scale(0.98); }
+      .add-btn {
+        width: 100%; margin-top: 10px; cursor: pointer;
+        border-radius: 16px; padding: 13px;
+        font-size: 1.05rem; font-weight: 700;
+        background: var(--glass-strong); color: var(--text);
+        border: 1px solid var(--stroke);
+        min-height: 3.2rem;
+      }
+      .add-btn:active { transform: scale(0.98); }
+      .cancel-edit {
+        width: 100%; margin-top: 8px; cursor: pointer; display: none;
+        border-radius: 16px; padding: 10px; font-size: 0.95rem;
+        background: transparent; color: var(--muted); border: 1px dashed var(--stroke);
+        min-height: 2.75rem;
+      }
+      .form-note { color: var(--muted); font-size: 0.82rem; margin: 10px 2px 0; line-height: 1.5; }
+      .toast {
+        display: none; margin-top: 12px; padding: 12px 14px; border-radius: 14px;
+        background: rgba(74, 222, 128, 0.16); border: 1px solid rgba(74, 222, 128, 0.4);
+        font-weight: 700; font-size: 0.98rem;
+      }
+      .toast.show { display: block; }
+
+      /* 教科別グラフ */
+      .bar-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
+      .bar-row .name { width: 3.2em; font-weight: 700; font-size: 0.95rem; flex-shrink: 0; }
+      .bar-track { flex: 1; height: 14px; border-radius: 999px; background: rgba(127, 140, 190, 0.22); overflow: hidden; }
+      .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+      .bar-row .val { width: 4.6em; text-align: right; color: var(--muted); font-size: 0.88rem; flex-shrink: 0; }
+      .empty-note { color: var(--muted); font-size: 0.95rem; margin: 0; line-height: 1.6; }
+
+      /* 履歴 */
+      .record {
+        display: flex; align-items: center; gap: 10px;
+        padding: 12px 4px; border-bottom: 1px solid var(--stroke);
+      }
+      .record:last-child { border-bottom: none; }
+      .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+      .record .main { flex: 1; min-width: 0; }
+      .record .top { font-weight: 700; font-size: 1rem; }
+      .record .sub { color: var(--muted); font-size: 0.82rem; margin-top: 2px; overflow-wrap: anywhere; }
+      .record .mins { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+      .icon-btn {
+        border: 1px solid var(--stroke); background: var(--glass); color: var(--text);
+        border-radius: 10px; padding: 8px 10px; font-size: 0.82rem; cursor: pointer;
+        min-height: 2.5rem; min-width: 2.75rem;
+      }
+      .icon-btn.del { color: var(--danger); }
+      .editing-banner {
+        display: none; margin-bottom: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(251, 191, 36, 0.15); border: 1px solid rgba(251, 191, 36, 0.45);
+        font-size: 0.9rem; font-weight: 700;
+      }
+      .editing-banner.show { display: block; }
+      footer { color: var(--muted); font-size: 0.78rem; text-align: center; margin-top: 6px; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>勉強記録</h1>
+      <p class="today-line" id="todayLine"></p>
+
+      <!-- 今日 -->
+      <section class="card glass" aria-label="今日の記録">
+        <h2>今日</h2>
+        <div class="today-total"><span class="num" id="todayNum">0</span><span class="unit">分 / 目標 20分</span></div>
+        <div class="goal-bar"><div id="goalFill" style="width:0%"></div></div>
+        <p class="goal-msg" id="goalMsg"></p>
+        <div class="stats-row">
+          <div class="stat"><div class="v" id="streakVal">0</div><div class="l">連続日数</div></div>
+          <div class="stat"><div class="v" id="totalVal">0</div><div class="l">累計（分）</div></div>
+          <div class="stat"><div class="v" id="countVal">0</div><div class="l">記録した日数</div></div>
+        </div>
+      </section>
+
+      <!-- 記録する -->
+      <section class="card glass" aria-label="勉強を記録する">
+        <h2 id="formTitle">記録する</h2>
+        <div class="editing-banner" id="editingBanner">編集中です。直したら「保存する」を押してね。</div>
+        <div class="subjects" id="subjects" role="group" aria-label="教科"></div>
+        <div class="minutes" id="minutes" role="group" aria-label="分数"></div>
+        <div class="custom-row">
+          <input type="number" id="customMin" inputmode="numeric" min="1" max="1440" placeholder="好きな分数" aria-label="分数を直接入力" />
+          <span class="unit-label">分</span>
+        </div>
+        <input type="text" class="memo-input" id="memoInput" placeholder="メモ（任意）例：数学のワーク p.12" maxlength="120" />
+        <div class="date-row">
+          <label for="dateInput">日付</label>
+          <input type="date" id="dateInput" />
+        </div>
+        <button class="big-20" id="quick20" type="button">今日20分やった ✓</button>
+        <button class="add-btn" id="addBtn" type="button">この内容で記録する</button>
+        <button class="cancel-edit" id="cancelEdit" type="button">編集をやめる</button>
+        <p class="form-note">教科と分数を選んでボタンを押すだけ。20分やった日は、青いボタン1回で終わり。</p>
+        <div class="toast" id="toast" role="status"></div>
+      </section>
+
+      <!-- 教科別 -->
+      <section class="card glass" aria-label="教科別の合計">
+        <h2>教科別の合計</h2>
+        <div id="chart"></div>
+      </section>
+
+      <!-- 履歴 -->
+      <section class="card glass" aria-label="記録の履歴">
+        <h2>履歴</h2>
+        <div id="history"></div>
+      </section>
+
+      <footer>記録はこのスマホのブラウザの中だけに保存されます。</footer>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+        var SUBJECTS = [
+          { id: "kokugo", name: "国語", color: "var(--subject-kokugo)" },
+          { id: "sugaku", name: "数学", color: "var(--subject-sugaku)" },
+          { id: "eigo",   name: "英語", color: "var(--subject-eigo)" },
+          { id: "rika",   name: "理科", color: "var(--subject-rika)" },
+          { id: "shakai", name: "社会", color: "var(--subject-shakai)" }
+        ];
+        var MIN_PRESETS = [10, 20, 30, 45, 60];
+        var KEY = "study-records-v1";
+
+        var state = {
+          subject: "rika",
+          minutes: 20,
+          editingId: null,
+          records: load()
+        };
+
+        function load() {
+          try {
+            var raw = localStorage.getItem(KEY);
+            if (!raw) return [];
+            var arr = JSON.parse(raw);
+            if (!Array.isArray(arr)) return [];
+            return arr.filter(function (r) {
+              return r && typeof r.id === "string" && typeof r.date === "string" &&
+                typeof r.subject === "string" && isFinite(r.minutes) && r.minutes > 0;
+            });
+          } catch (e) { return []; }
+        }
+        function save() {
+          try { localStorage.setItem(KEY, JSON.stringify(state.records)); } catch (e) {}
+        }
+        function todayStr(d) {
+          d = d || new Date();
+          var m = String(d.getMonth() + 1).padStart(2, "0");
+          var day = String(d.getDate()).padStart(2, "0");
+          return d.getFullYear() + "-" + m + "-" + day;
+        }
+        function uid() {
+          return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        }
+        function subjectOf(id) {
+          for (var i = 0; i < SUBJECTS.length; i++) if (SUBJECTS[i].id === id) return SUBJECTS[i];
+          return SUBJECTS[0];
+        }
+        function fmtDate(s) {
+          var p = s.split("-");
+          if (p.length !== 3) return s;
+          var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+          var w = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+          return Number(p[1]) + "月" + Number(p[2]) + "日（" + w + "）";
+        }
+
+        var $ = function (id) { return document.getElementById(id); };
+        var subjectsEl = $("subjects"), minutesEl = $("minutes");
+
+        SUBJECTS.forEach(function (s) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "chip"; b.textContent = s.name;
+          b.setAttribute("data-subject", s.id);
+          b.setAttribute("aria-pressed", s.id === state.subject ? "true" : "false");
+          b.addEventListener("click", function () {
+            state.subject = s.id;
+            Array.prototype.forEach.call(subjectsEl.children, function (c) {
+              c.setAttribute("aria-pressed", c.getAttribute("data-subject") === s.id ? "true" : "false");
+            });
+          });
+          subjectsEl.appendChild(b);
+        });
+        MIN_PRESETS.forEach(function (m) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "min-btn"; b.textContent = m + "分";
+          b.setAttribute("data-min", String(m));
+          b.setAttribute("aria-pressed", m === state.minutes ? "true" : "false");
+          b.addEventListener("click", function () {
+            state.minutes = m;
+            $("customMin").value = "";
+            syncMinButtons();
+          });
+          minutesEl.appendChild(b);
+        });
+        function syncMinButtons() {
+          Array.prototype.forEach.call(minutesEl.children, function (c) {
+            c.setAttribute("aria-pressed", Number(c.getAttribute("data-min")) === state.minutes ? "true" : "false");
+          });
+        }
+        $("customMin").addEventListener("input", function () {
+          var v = parseInt(this.value, 10);
+          if (isFinite(v) && v > 0) { state.minutes = v; syncMinButtons(); }
+        });
+        $("dateInput").value = todayStr();
+
+        function showToast(msg) {
+          var t = $("toast");
+          t.textContent = msg;
+          t.classList.add("show");
+          clearTimeout(showToast._timer);
+          showToast._timer = setTimeout(function () { t.classList.remove("show"); }, 3200);
+        }
+
+        function currentMinutes() {
+          var v = parseInt($("customMin").value, 10);
+          if (isFinite(v) && v > 0) return v;
+          return state.minutes;
+        }
+
+        function addRecord(minutes, silent) {
+          var date = $("dateInput").value || todayStr();
+          var memo = $("memoInput").value.trim();
+          if (state.editingId) {
+            for (var i = 0; i < state.records.length; i++) {
+              if (state.records[i].id === state.editingId) {
+                state.records[i].date = date;
+                state.records[i].subject = state.subject;
+                state.records[i].minutes = minutes;
+                state.records[i].memo = memo;
+                break;
+              }
+            }
+            exitEdit();
+            save(); render();
+            showToast("記録を直しました。");
+            return;
+          }
+          state.records.push({ id: uid(), date: date, subject: state.subject, minutes: minutes, memo: memo });
+          save(); render();
+          if (!silent) showToast(minutes + "分、記録しました。");
+          $("memoInput").value = "";
+        }
+
+        $("quick20").addEventListener("click", function () {
+          if (state.editingId) exitEdit();
+          $("dateInput").value = todayStr();
+          addRecord(20, true);
+          var t = todayTotal();
+          if (t > 90) showToast("今日はもう十分。明日のために切り上げよう。");
+          else if (t >= 20) showToast("20分クリア。それで十分。明日も20分でいい。");
+          else showToast("20分、記録しました。");
+        });
+        $("addBtn").addEventListener("click", function () {
+          var m = currentMinutes();
+          if (!isFinite(m) || m <= 0) { showToast("分数を選んでね。"); return; }
+          addRecord(m, false);
+        });
+
+        function enterEdit(r) {
+          state.editingId = r.id;
+          state.subject = r.subject;
+          state.minutes = r.minutes;
+          $("customMin").value = MIN_PRESETS.indexOf(r.minutes) >= 0 ? "" : String(r.minutes);
+          $("memoInput").value = r.memo || "";
+          $("dateInput").value = r.date;
+          $("formTitle").textContent = "記録を編集";
+          $("addBtn").textContent = "保存する";
+          $("editingBanner").classList.add("show");
+          $("cancelEdit").style.display = "block";
+          Array.prototype.forEach.call(subjectsEl.children, function (c) {
+            c.setAttribute("aria-pressed", c.getAttribute("data-subject") === r.subject ? "true" : "false");
+          });
+          syncMinButtons();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        function exitEdit() {
+          state.editingId = null;
+          $("formTitle").textContent = "記録する";
+          $("addBtn").textContent = "この内容で記録する";
+          $("editingBanner").classList.remove("show");
+          $("cancelEdit").style.display = "none";
+          $("memoInput").value = "";
+          $("dateInput").value = todayStr();
+        }
+        $("cancelEdit").addEventListener("click", exitEdit);
+
+        function todayTotal() {
+          var t = todayStr(), sum = 0;
+          state.records.forEach(function (r) { if (r.date === t) sum += r.minutes; });
+          return sum;
+        }
+        function streak() {
+          var days = {};
+          state.records.forEach(function (r) { days[r.date] = true; });
+          var n = 0, d = new Date();
+          if (!days[todayStr(d)]) d.setDate(d.getDate() - 1);
+          while (days[todayStr(d)]) { n++; d.setDate(d.getDate() - 1); }
+          return n;
+        }
+
+        function render() {
+          var now = new Date();
+          var w = ["日", "月", "火", "水", "木", "金", "土"][now.getDay()];
+          $("todayLine").textContent = (now.getMonth() + 1) + "月" + now.getDate() + "日（" + w + "）";
+
+          var tt = todayTotal();
+          $("todayNum").textContent = tt;
+          $("goalFill").style.width = Math.min(100, (tt / 20) * 100) + "%";
+          var msg = $("goalMsg");
+          if (tt > 90) {
+            msg.textContent = "今日はもう十分。明日のために切り上げよう。";
+            msg.className = "goal-msg over";
+          } else if (tt >= 20) {
+            msg.textContent = "20分クリア。それで十分。明日も20分でいい。";
+            msg.className = "goal-msg done";
+          } else if (tt > 0) {
+            msg.textContent = "あと" + (20 - tt) + "分で今日のライン。無理のない範囲で。";
+            msg.className = "goal-msg";
+          } else {
+            msg.textContent = "今日のラインは20分。まずは20分だけ。";
+            msg.className = "goal-msg";
+          }
+
+          var total = 0, daySet = {};
+          state.records.forEach(function (r) { total += r.minutes; daySet[r.date] = true; });
+          $("streakVal").textContent = streak();
+          $("totalVal").textContent = total;
+          $("countVal").textContent = Object.keys(daySet).length;
+
+          // 教科別グラフ
+          var chart = $("chart");
+          chart.innerHTML = "";
+          var sums = {};
+          SUBJECTS.forEach(function (s) { sums[s.id] = 0; });
+          state.records.forEach(function (r) { if (sums[r.subject] != null) sums[r.subject] += r.minutes; });
+          var max = 0;
+          SUBJECTS.forEach(function (s) { if (sums[s.id] > max) max = sums[s.id]; });
+          if (max === 0) {
+            var p = document.createElement("p");
+            p.className = "empty-note";
+            p.textContent = "まだ記録がありません。最初の1件を入れてみよう。";
+            chart.appendChild(p);
+          } else {
+            SUBJECTS.forEach(function (s) {
+              var row = document.createElement("div");
+              row.className = "bar-row";
+              var name = document.createElement("div");
+              name.className = "name"; name.textContent = s.name;
+              var track = document.createElement("div");
+              track.className = "bar-track";
+              var fill = document.createElement("div");
+              fill.className = "bar-fill";
+              fill.style.width = (sums[s.id] / max) * 100 + "%";
+              fill.style.background = s.color;
+              track.appendChild(fill);
+              var val = document.createElement("div");
+              val.className = "val"; val.textContent = sums[s.id] + "分";
+              row.appendChild(name); row.appendChild(track); row.appendChild(val);
+              chart.appendChild(row);
+            });
+          }
+
+          // 履歴（新しい順）
+          var hist = $("history");
+          hist.innerHTML = "";
+          if (state.records.length === 0) {
+            var ep = document.createElement("p");
+            ep.className = "empty-note";
+            ep.textContent = "まだ記録がありません。";
+            hist.appendChild(ep);
+            return;
+          }
+          var sorted = state.records.slice().sort(function (a, b) {
+            if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+            return a.id < b.id ? 1 : -1;
+          });
+          sorted.forEach(function (r) {
+            var s = subjectOf(r.subject);
+            var row = document.createElement("div");
+            row.className = "record";
+            var dot = document.createElement("span");
+            dot.className = "dot"; dot.style.background = s.color;
+            var main = document.createElement("div");
+            main.className = "main";
+            var top = document.createElement("div");
+            top.className = "top"; top.textContent = s.name;
+            var sub = document.createElement("div");
+            sub.className = "sub";
+            sub.textContent = fmtDate(r.date) + (r.memo ? " ・ " + r.memo : "");
+            main.appendChild(top); main.appendChild(sub);
+            var mins = document.createElement("div");
+            mins.className = "mins"; mins.textContent = r.minutes + "分";
+            var editBtn = document.createElement("button");
+            editBtn.type = "button"; editBtn.className = "icon-btn"; editBtn.textContent = "編集";
+            editBtn.setAttribute("aria-label", s.name + " " + r.minutes + "分の記録を編集");
+            editBtn.addEventListener("click", function () { enterEdit(r); });
+            var delBtn = document.createElement("button");
+            delBtn.type = "button"; delBtn.className = "icon-btn del"; delBtn.textContent = "削除";
+            delBtn.setAttribute("aria-label", s.name + " " + r.minutes + "分の記録を削除");
+            delBtn.addEventListener("click", function () {
+              state.records = state.records.filter(function (x) { return x.id !== r.id; });
+              if (state.editingId === r.id) exitEdit();
+              save(); render();
+              showToast("記録を削除しました。");
+            });
+            row.appendChild(dot); row.appendChild(main); row.appendChild(mins);
+            row.appendChild(editBtn); row.appendChild(delBtn);
+            hist.appendChild(row);
+          });
+        }
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
